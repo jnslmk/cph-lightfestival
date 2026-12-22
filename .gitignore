@@ -1,0 +1,4 @@
+.codex-tmp/
+.venv/
+__pycache__/
+.coverage

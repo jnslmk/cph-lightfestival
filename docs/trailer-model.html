@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GNIST trailer model</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; color: #e3ecf2; background: #101923; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1050px; margin: auto; padding: 22px clamp(14px, 4vw, 36px); }
+  h1 { font-size: clamp(24px, 4vw, 36px); line-height: 1.15; margin: 0 0 6px; }
+  p { color: #b7c8d6; margin: 0 0 14px; }
+  .controls, .dimensions { display: grid; gap: 10px 16px; }
+  .controls { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-block: 16px 10px; }
+  .dimensions { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin-block: 12px; }
+  label { display: grid; gap: 4px; font-size: 13px; }
+  input, select, button { font: inherit; color: inherit; background: #182734; border: 1px solid #536a7d; border-radius: 6px; padding: 7px 10px; min-width: 0; }
+  input { font-variant-numeric: tabular-nums; width: 100%; }
+  button { cursor: pointer; align-self: end; justify-self: start; color: #101923; background: #a7e8ee; border-color: #a7e8ee; font-weight: 650; }
+  :focus-visible { outline: 2px solid #a7e8ee; outline-offset: 3px; }
+  canvas { display: block; width: 100%; aspect-ratio: 2.5; min-height: 235px; background: #131f2e; border: 1px solid #384e63; border-radius: 8px; }
+  output { display: block; font-size: 14px; color: #b7c8d6; }
+  a { color: #a7e8ee; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+<h1>GNIST trailer model</h1>
+<p>Working envelope for the Copenhagen Light Festival installation.</p>
+<canvas id="model" role="img" aria-label="Dimensioned view of the trailer body"></canvas>
+<form id="settings">
+  <div class="controls">
+    <label>Dimensions preset
+      <select id="preset">
+        <option value="gnist">GNIST photo estimate</option>
+        <option value="iso">ISO 668 30 ft (1BB)</option>
+        <option value="custom">Custom dimensions</option>
+      </select>
+    </label>
+    <label>View
+      <select id="view">
+        <option value="iso">Isometric</option>
+        <option value="side">Side elevation</option>
+        <option value="end">End elevation</option>
+      </select>
+    </label>
+    <button type="submit">Export OBJ</button>
+  </div>
+  <div class="dimensions">
+    <label>Body length (m)<input id="length" type="number" min="0.1" max="30" step="any" value="10" required></label>
+    <label>Body width (m)<input id="width" type="number" min="0.1" max="10" step="any" value="2.438" required></label>
+    <label>Body height (m)<input id="height" type="number" min="0.1" max="10" step="any" value="2.7" required></label>
+    <label>Ground to body (m)<input id="base" type="number" min="0" max="10" step="any" value="0.6" required></label>
+  </div>
+  <output id="details" aria-live="polite"></output>
+</form>
+<p><a href="trailer-reference.md">Measurement notes and sources</a></p>
+</main>
+<script>
+"use strict";
+const byId = (id) => document.getElementById(id);
+const canvas = byId("model");
+const context = canvas.getContext("2d");
+const preset = byId("preset");
+const view = byId("view");
+const settings = byId("settings");
+const inputs = ["length", "width", "height", "base"].map(byId);
+const presets = {gnist: [10, 2.438, 2.7, 0.6], iso: [9.125, 2.438, 2.591, 0]};
+const notes = {
+  gnist: "Length and height estimated from photos. Width borrowed from ISO 668. Ground clearance estimated.",
+  iso: "ISO 668 external body dimensions. Ground clearance is set to zero for the reference envelope.",
+  custom: "Custom dimensions. All values are editable.",
+};
+const readings = () => inputs.map((input) => input.valueAsNumber);
+const format = (value) => value.toLocaleString("en", {maximumFractionDigits: 3});
+
+function geometry([length, width, height, base]) {
+  const x = length / 2;
+  const z = width / 2;
+  const top = base + height;
+  return [
+    [-x, base, -z], [x, base, -z], [x, base, z], [-x, base, z],
+    [-x, top, -z], [x, top, -z], [x, top, z], [-x, top, z],
+  ];
+}
+
+const faces = [
+  [0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1],
+  [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0],
+];
+
+function project([x, y, z]) {
+  if (view.value === "side") return [x, -y];
+  if (view.value === "end") return [-z, -y];
+  return [x * 0.94 - z * 0.72, x * 0.23 + z * 0.35 - y];
+}
+
+function draw() {
+  const details = byId("details");
+  if (inputs.some((input) => !input.validity.valid)) {
+    details.value = "Enter dimensions within the allowed ranges.";
+    return;
+  }
+  const [length, width, height, base] = readings();
+  const top = base + height;
+  const dimensions = readings();
+  details.value = `${notes[preset.value]} Roof above ground: ${format(top)} m.`;
+  canvas.setAttribute("aria-label", `Trailer body ${format(length)} by ${format(width)} by ${format(height)} metres. Roof ${format(top)} metres above ground.`);
+
+  const {width: pixelsWide, height: pixelsHigh} = canvas.getBoundingClientRect();
+  const density = window.devicePixelRatio || 1;
+  canvas.width = Math.round(pixelsWide * density);
+  canvas.height = Math.round(pixelsHigh * density);
+  context.scale(density, density);
+
+  const vertices = geometry(dimensions);
+  const x = length / 2;
+  const z = width / 2;
+  const lengthLine = [[-x, base, z], [x, base, z]];
+  const widthLine = [[x, base, z], [x, base, -z]];
+  const heightLine = [[-x, base, z], [-x, top, z]];
+  const groundLine = [[-x, 0, z], [x, 0, z]];
+  const endGroundLine = [[x, 0, z], [x, 0, -z]];
+  const extent = [...vertices, ...groundLine, ...endGroundLine].map(project);
+  const columns = extent.map(([column]) => column);
+  const rows = extent.map(([, row]) => row);
+  const minX = Math.min(...columns), maxX = Math.max(...columns);
+  const minY = Math.min(...rows), maxY = Math.max(...rows);
+  const scale = Math.min((pixelsWide - 110) / (maxX - minX), (pixelsHigh - 80) / (maxY - minY));
+  const position = (point) => {
+    const [column, row] = project(point);
+    return [
+      pixelsWide / 2 + (column - (minX + maxX) / 2) * scale,
+      pixelsHigh / 2 + (row - (minY + maxY) / 2) * scale,
+    ];
+  };
+
+  function line(points, stroke, fill) {
+    context.beginPath();
+    points.forEach(([a, b], index) => {
+      if (index === 0) context.moveTo(a, b);
+      else context.lineTo(a, b);
+    });
+    if (fill) {
+      context.closePath();
+      context.fillStyle = fill;
+      context.fill();
+    }
+    context.strokeStyle = stroke;
+    context.stroke();
+  }
+
+  function dimension(points, value, offsetX, offsetY) {
+    const [[a, b], [c, d]] = points.map(position);
+    const start = [a + offsetX, b + offsetY];
+    const end = [c + offsetX, d + offsetY];
+    const ink = "#97dce7";
+    line([[a, b], start], ink);
+    line([[c, d], end], ink);
+    line([start, end], ink);
+    const label = `${format(value)} m`;
+    const labelX = (start[0] + end[0]) / 2;
+    const labelY = (start[1] + end[1]) / 2;
+    const textWidth = context.measureText(label).width;
+    context.fillStyle = "#131f2e";
+    context.fillRect(labelX - textWidth / 2 - 4, labelY - 9, textWidth + 8, 18);
+    context.fillStyle = "#d9faff";
+    context.fillText(label, labelX, labelY);
+  }
+
+  context.lineWidth = 1;
+  context.font = "600 12px system-ui";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  if (view.value !== "end") line(groundLine.map(position), "#647c90");
+  if (view.value !== "side") line(endGroundLine.map(position), "#647c90");
+  const visible = view.value === "side" ? [4] : view.value === "end" ? [3] : [1, 3, 4];
+  const colors = {1: "#324a60", 3: "#20374c", 4: "#294155"};
+  for (const index of visible) {
+    line(faces[index].map((vertex) => position(vertices[vertex])), "#789bb5", colors[index]);
+  }
+
+  if (view.value !== "end") dimension(lengthLine, length, 0, 23);
+  if (view.value !== "side") dimension(widthLine, width, 16, 23);
+  const vertical = view.value === "end"
+    ? [[x, base, z], [x, top, z]]
+    : heightLine;
+  dimension(vertical, height, -32, 0);
+}
+
+preset.addEventListener("change", () => {
+  const values = presets[preset.value];
+  if (values) inputs.forEach((input, index) => { input.value = values[index]; });
+  draw();
+});
+view.addEventListener("change", draw);
+inputs.forEach((input) => input.addEventListener("input", () => {
+  preset.value = "custom";
+  draw();
+}));
+settings.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const dimensions = readings();
+  const vertices = geometry(dimensions).map((vertex) => `v ${vertex.join(" ")}`);
+  const polygons = faces.map((face) => `f ${face.map((index) => index + 1).join(" ")}`);
+  const obj = [
+    "# Metres, Y up. X along trailer length. Origin on pavement at body midpoint.",
+    `# Preset: ${preset.value}. ${notes[preset.value]}`,
+    `# Length width height ground-to-body: ${dimensions.join(" ")}`,
+    "o trailer_body", ...vertices, ...polygons, "",
+  ].join("\n");
+  const url = URL.createObjectURL(new Blob([obj], {type: "text/plain"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `trailer-${preset.value}.obj`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+new ResizeObserver(draw).observe(canvas);
+draw();
+</script>
+</body>
+</html>
