@@ -1,6 +1,15 @@
 import { Vector3 } from "three";
+import { Bed, bedAt, reboundSpeed, rowZ, wells } from "./trampoline";
+
+const gravity = 14;
+const groundBuffer = 0.12;
+const pumpWindow = 0.28;
 
 export class Walker {
+  readonly beds: Bed[];
+  private contact?: Bed;
+  private landingSpeed = 0;
+  private pumped = false;
   private velocity = new Vector3();
   private feet = 0;
   private impact = 0;
@@ -9,16 +18,34 @@ export class Walker {
   private bob = 0;
   private eye = 1.57;
 
+  constructor(reducedMotion = false) {
+    this.beds = wells.map(() => new Bed(reducedMotion));
+  }
+
   reset(eye: number) {
     this.eye = eye;
+    this.contact = undefined;
+    this.pumped = false;
+    for (const bed of this.beds) bed.reset();
     this.feet = this.impact = this.queued = this.bob = this.stride = 0;
     this.velocity.set(0, 0, 0);
   }
+  get canPump() {
+    if (this.pumped) return false;
+    if (this.contact) return this.contact.compressing;
+    // Predict surface contact with the same gravity as the flight step.
+    const vy = this.velocity.y;
+    return (
+      vy < 0 && this.feet + pumpWindow * (vy - 0.5 * gravity * pumpWindow) <= 0
+    );
+  }
   jump() {
-    this.queued = 0.12;
+    if (this.canPump) this.pumped = true;
+    if (!this.contact) this.queued = groundBuffer;
   }
   get moving() {
     return (
+      this.beds.some((bed) => bed.moving) ||
       this.queued > 0 ||
       this.feet > 0 ||
       this.velocity.lengthSq() > 0.001 ||
@@ -26,6 +53,37 @@ export class Walker {
       this.bob > 0.001
     );
   }
+
+  private verticalStep(p: Vector3, step: number) {
+    const v = this.velocity;
+    for (const bed of this.beds) bed.step(step);
+    if (this.contact) {
+      // Commit to the bed at touchdown. Steering across the rim while it
+      // compresses should carry the visitor out on the same rebound.
+      if (this.contact.loaded) return;
+      this.contact = undefined;
+      v.y = reboundSpeed(this.landingSpeed, this.pumped);
+      this.pumped = false;
+    }
+    if (this.feet === 0 && v.y === 0) return;
+    this.feet += step * (v.y - 0.5 * gravity * step);
+    v.y -= gravity * step;
+    if (this.feet > 0) return;
+
+    const index = bedAt(p.x, p.z);
+    if (index >= 0) {
+      // Recover the speed at the surface so substep overshoot adds no energy.
+      this.landingSpeed = Math.sqrt(v.y * v.y + 2 * gravity * this.feet);
+      this.contact = this.beds[index];
+      this.contact.load(p.x - wells[index], p.z - rowZ, this.landingSpeed);
+      this.queued = 0;
+    } else {
+      if (v.y < -2) this.impact = 0.054;
+      this.pumped = false;
+    }
+    this.feet = v.y = 0;
+  }
+
   move(p: Vector3, yaw: number, keys: Set<string>, draft: boolean, dt: number) {
     const axis = (a: string, b: string) =>
       Number(keys.has(a)) - Number(keys.has(b));
@@ -57,11 +115,11 @@ export class Walker {
       remaining -= 1 / 120
     ) {
       const step = Math.min(remaining, 1 / 120);
-      if (this.feet === 0 && this.queued > 0) {
+      if (!this.contact && this.feet === 0 && this.queued > 0) {
         this.queued = 0;
         v.y = 4.55;
       }
-      this.queued = Math.max(0, this.queued - step);
+
       const response = 1 - Math.exp(-step * (this.feet > 0 ? 4 : 18));
       v.x += (goal.x - v.x) * response;
       v.z += (goal.z - v.z) * response;
@@ -70,17 +128,18 @@ export class Walker {
       if (blocked(p.x, p.z + v.z * step)) v.z = 0;
       p.z += v.z * step;
       this.impact *= Math.exp(-step * 14);
-      this.feet += step * (v.y - 7 * step);
-      v.y -= 14 * step;
-      if (this.feet <= 0) {
-        if (v.y < -2) this.impact = 0.054;
-        this.feet = v.y = 0;
-      }
+      this.verticalStep(p, step);
+      this.queued = Math.max(0, this.queued - step);
       const speed = Math.hypot(v.x, v.z);
       this.stride += step * speed * 4;
       this.bob += ((this.feet === 0 ? speed * 0.004 : 0) - this.bob) * response;
     }
     if (!this.moving) this.reset(this.eye);
-    p.y = this.eye + this.feet - this.impact + this.bob * Math.sin(this.stride);
+    p.y =
+      this.eye +
+      this.feet +
+      (this.contact?.offset ?? 0) -
+      this.impact +
+      this.bob * Math.sin(this.stride);
   }
 }

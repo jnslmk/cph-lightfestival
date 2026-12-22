@@ -1,8 +1,7 @@
 import * as T from "three";
 import { batch, texture } from "./quay";
+import { halfLength, halfWidth, rowZ, wells } from "./trampoline";
 
-// Provisional anchors from the back-projected pavement plane in gallery 01.
-export const wells = [-1.6, 1.45, 4.5, 7.55];
 export function promenade(scene: T.Scene, historical: T.Group) {
   const furniture = new T.Group();
   const iron = new T.MeshStandardMaterial({ color: 0x282028, roughness: 0.7 });
@@ -39,12 +38,47 @@ export function promenade(scene: T.Scene, historical: T.Group) {
     furniture.add(o);
     return o;
   }
+  const lining = new T.MeshBasicMaterial({ color: 0x190f1a });
   for (const x of wells) {
     for (const i of [-1, 1]) {
-      bar(x + i * 0.86, 0.009, 5.63, 0.14, 0.018, 2.38, rim);
-      bar(x, 0.009, 5.63 + i * 1.12, 1.58, 0.018, 0.14, rim);
+      bar(
+        x + i * (halfWidth + 0.07),
+        0.009,
+        rowZ,
+        0.14,
+        0.018,
+        2 * halfLength + 0.28,
+        rim,
+      );
+      bar(
+        x,
+        0.009,
+        rowZ + i * (halfLength + 0.07),
+        2 * halfWidth,
+        0.018,
+        0.14,
+        rim,
+      );
+      bar(
+        x + i * (halfWidth + 0.05),
+        -0.07,
+        rowZ,
+        0.1,
+        0.14,
+        2 * halfLength,
+        lining,
+      );
+      bar(
+        x,
+        -0.07,
+        rowZ + i * (halfLength + 0.05),
+        2 * halfWidth,
+        0.14,
+        0.1,
+        lining,
+      );
       for (let j = -1; j < 2; j++)
-        bar(x + i * 0.84, 0.02, 5.63 + j * 0.92, 0.028, 0.009, 0.028, iron);
+        bar(x + i * 0.84, 0.02, rowZ + j * 0.92, 0.028, 0.009, 0.028, iron);
     }
   }
   for (let i = 0; i < 5; i++) {

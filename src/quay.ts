@@ -1,3 +1,4 @@
+import { halfLength, halfWidth, rowZ, wells, type Bed } from "./trampoline";
 import { waterfront } from "./harbour";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -80,8 +81,82 @@ export function quay(scene: T.Scene, palette: T.Texture, shadows: T.Texture) {
   };
   const vertexShader = `varying vec3 p;
  void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+  // ShapeGeometry lies in XY, rotated below so its local Y points toward -Z.
+  const paving = new T.Shape();
+  paving
+    .moveTo(-165, -165)
+    .lineTo(-165, 165)
+    .lineTo(165, 165)
+    .lineTo(165, -165)
+    .closePath();
+  const fabric = new T.PlaneGeometry(2 * halfWidth, 2 * halfLength, 40, 52);
+  const flex = wells.map((x) => {
+    const opening = new T.Path();
+    opening
+      .moveTo(x - halfWidth, -rowZ - halfLength)
+      .lineTo(x + halfWidth, -rowZ - halfLength)
+      .lineTo(x + halfWidth, -rowZ + halfLength)
+      .lineTo(x - halfWidth, -rowZ + halfLength)
+      .closePath();
+    paving.holes.push(opening);
+    const load = new T.Vector3();
+    const bed = new T.Mesh(
+      fabric,
+      new T.ShaderMaterial({
+        uniforms: {
+          load: { value: load },
+          mode: uniforms.mode,
+          noiseMap: uniforms.noiseMap,
+        },
+        vertexShader: `
+          uniform vec3 load;
+          varying vec2 cell;
+          varying vec3 p;
+          void main(){
+            cell = vec2(position.x, -position.y);
+            // Scale each side of the bowl separately to keep the rim pinned
+            // even when a foot lands away from the centre.
+            vec2 delta = uv * vec2(2., -2.) + vec2(-1., 1.) - load.xy;
+            vec2 radius = abs(delta) / max(vec2(.01), 1. - sign(delta) * load.xy);
+            vec2 bow = cos(min(radius, 1.) * 1.570796);
+            vec3 point = position;
+            point.z += load.z * bow.x * bow.y;
+            p = (modelMatrix * vec4(point, 1.)).xyz;
+            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+          }`,
+        fragmentShader: `
+          uniform sampler2D noiseMap;
+          uniform float mode;
+          varying vec2 cell;
+          varying vec3 p;
+          void main(){
+            vec3 normal = normalize(cross(dFdx(p), dFdy(p)));
+            vec2 weave = cell * 23.;
+            float aa = min(.2, length(fwidth(weave)) * .3);
+            float holes = smoothstep(.20-aa, .22+aa, length(fract(weave)-.5));
+            holes = mix(holes, .86, smoothstep(.5, 1.2, length(fwidth(weave))));
+            float grain = texture2D(noiseMap, p.xz * .19).r;
+            vec3 tint = mode < .5
+              ? mix(vec3(1.,.112,.052), vec3(.46,.018,.34), smoothstep(1.,8.,p.x))
+              : mix(vec3(.27,.025,.22),vec3(.02,.23,.36),smoothstep(-2.,3.,p.x));
+            float spill = .23 + .66 * exp(-abs(cell.y+.28)*2.1);
+            float diffuse = max(.08, dot(normal, normalize(vec3(-.4,.78,-.65))));
+            vec2 border = vec2(${halfWidth}, ${halfLength}) - abs(cell);
+            float seam = smoothstep(.012,.026,min(border.x,border.y));
+            vec3 col = tint * spill * diffuse * (.65 + grain*.68)
+              * (.17 + .83*holes) * (.44 + .56*seam) * exp((p.y+.115)*2.);
+            gl_FragColor = vec4(col,1.);
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.set(x, -0.115, rowZ);
+    scene.add(bed);
+    return load;
+  });
   const ground = new T.Mesh(
-    new T.PlaneGeometry(330, 330),
+    new T.ShapeGeometry(paving),
     new T.ShaderMaterial({
       uniforms,
       vertexShader,
@@ -135,20 +210,6 @@ export function quay(scene: T.Scene, palette: T.Texture, shadows: T.Texture) {
  if(mode<.5){
  col+=vec3(.61,.002,.006)*exp(-length((q-vec2(-1.,3.))*vec2(.45,.84)))*(.4+grain.x);
  col+=vec3(.69,.17,.011)*exp(-length((q-vec2(-6.,3.5))*vec2(.32,.68)))*(.3+aggregate);
- }
- }
- if(q.y>4.44 && q.y<6.82 && q.x> -2.54 && q.x<8.48){
- vec2 cell=vec2(mod(q.x+3.125,3.05)-1.525,q.y-5.63);
- vec2 a=abs(cell);
- if(a.x<.94&&a.y<1.20)col*=.53;
- if(a.x<.79&&a.y<1.05){
- vec2 bed=abs(cell-.115*eye.xz/max(.01,eye.y));
- float mesh=smoothstep(.15,.26,length(fract(bed*23.)-.5));
- if(max(bed.x/.79,bed.y/1.05)>1.)col*=.046;
- else {
- vec3 bounce=mode<.5?mix(vec3(.86,.11,.025),vec3(.39,.012,.22),smoothstep(3.,8.,q.x)):vec3(.02,.1,.17);
- col=(col+bounce*exp(-abs(cell.y+.28)*2.1)*.84)*(.22+.78*mesh)*(.6+.58*aggregate);
- }
  }
  }
  if(mode<.5){
@@ -368,5 +429,10 @@ export function quay(scene: T.Scene, palette: T.Texture, shadows: T.Texture) {
   );
   curb.position.set(0, 0, -7);
   scene.add(curb);
-  return uniforms;
+  return {
+    ...uniforms,
+    updateBeds(beds: Bed[]) {
+      beds.forEach((b, i) => flex[i].set(b.x, b.z, b.offset));
+    },
+  };
 }
