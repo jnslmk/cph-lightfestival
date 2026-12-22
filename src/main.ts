@@ -1,4 +1,5 @@
 import { Sounds } from "./audio";
+import { bedAt } from "./trampoline";
 import { Walker } from "./motion";
 import { diffuser } from "./strip";
 import { lens } from "./lens";
@@ -26,7 +27,9 @@ const poses = [
 const buttons = document.querySelectorAll<HTMLButtonElement>("[data-view]");
 const sounds = new Sounds();
 const game = new Pong((cue, volume) => sounds.play(cue, volume));
-const walker = new Walker();
+const walker = new Walker(
+  matchMedia("(prefers-reduced-motion: reduce)").matches,
+);
 const strip = diffuser();
 let lookingUntil = 0;
 let dirty = true;
@@ -79,9 +82,11 @@ async function init() {
     await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + "trailer.glb")
   ).scene;
   scene.add(shell);
-  const { history, proposal, update } = site(scene, shell, line);
+  const { history, proposal, update, updateBeds } = site(scene, shell, line);
   const output = el("output"),
-    play = el("#play");
+    play = el("#play"),
+    bounce = el("#bounce"),
+    bounceHint = bounce.textContent!;
   let time = 0,
     last = performance.now(),
     held = false;
@@ -145,6 +150,20 @@ async function init() {
       if (e.detail === 0) advance(performance.now(), side);
     };
   }
+  let movedAt = performance.now(),
+    activeUntil = 0;
+  function move(now: number) {
+    const dt = Math.max(0, now - movedAt) / 1000;
+    movedAt = now;
+    if (
+      walker.moving ||
+      ["KeyW", "KeyS", "KeyA", "KeyD"].some((k) => keys.has(k))
+    ) {
+      walker.move(camera.position, camera.rotation.y, keys, draft, dt);
+      dirty = true;
+      activeUntil = now + 180;
+    }
+  }
   onkeydown = (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.repeat) {
@@ -158,6 +177,8 @@ async function init() {
       e.target.matches(":focus-visible")
     )
       return;
+    // Judge the landing at input time, even between slow WebGL frames.
+    move(performance.now());
     keys.add(e.code);
     if (e.code === "Space") {
       e.preventDefault();
@@ -175,6 +196,7 @@ async function init() {
       advance(performance.now(), Number(e.code === "KeyJ"));
   };
   onkeyup = (e) => {
+    move(performance.now());
     keys.delete(e.code);
     if (e.code === "KeyF") advance();
   };
@@ -183,7 +205,7 @@ async function init() {
     held = false;
   };
   document.onvisibilitychange = () => {
-    last = performance.now();
+    movedAt = last = performance.now();
     if (document.hidden) sounds.pause();
     else if (draft) sounds.unlock();
   };
@@ -195,8 +217,7 @@ async function init() {
     /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)),
   );
   let stalls = 0,
-    previous = performance.now(),
-    activeUntil = 0;
+    previous = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = Math.max(0, (now - previous) / 1000);
@@ -204,14 +225,7 @@ async function init() {
     if (document.hidden) return;
     advance(now);
     if (!draft && dt > 0.09 && ++stalls >= 4) slow = true;
-    if (
-      walker.moving ||
-      ["KeyW", "KeyS", "KeyA", "KeyD"].some((k) => keys.has(k))
-    ) {
-      walker.move(camera.position, camera.rotation.y, keys, draft, dt);
-      dirty = true;
-      activeUntil = now + 180;
-    }
+    move(now);
     const active = now < activeUntil || now < lookingUntil;
     const ratio = slow && active ? Math.min(1, 420 / innerWidth) : 1;
     if (renderer.getPixelRatio() !== ratio) {
@@ -223,6 +237,15 @@ async function init() {
     if (!dirty && (draft || slow)) return;
     dirty = false;
     update(draft, now / 1000);
+    updateBeds(walker.beds);
+    const hideHint = bedAt(camera.position.x, camera.position.z) < 0;
+    if (bounce.hidden !== hideHint) bounce.hidden = hideHint;
+    if (!hideHint) {
+      const hint = walker.canPump
+        ? "Tap Space now to keep bouncing"
+        : bounceHint;
+      if (bounce.textContent !== hint) bounce.textContent = hint;
+    }
     render(scene, camera, ratio < 1);
     strip.project(camera, draft);
     strip.draw(game.frame);

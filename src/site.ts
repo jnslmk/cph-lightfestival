@@ -379,6 +379,7 @@ export function site(scene: T.Scene, shell: T.Group, config: typeof line) {
   return {
     history,
     proposal,
+    updateBeds: u.updateBeds,
     update: (d: boolean, t: number) => {
       u.mode.value = Number(d);
       u.clock.value = t;
