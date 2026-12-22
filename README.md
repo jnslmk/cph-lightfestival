@@ -17,3 +17,9 @@ revision contains no license file.
 
 The [research overview](docs/README.md) links to the GNIST trailer reference,
 the annotated model, and the original Fusion LED strip specifications.
+
+## GNIST walkthrough
+
+Use Node 22 and run `npm ci`, `npm run build` and `npm run preview`.
+Open [the production preview](http://localhost:4173/cph-lightfestival/).
+For live editing use `npm run dev`. See [model notes, credits and checks](docs/walkthrough.md).

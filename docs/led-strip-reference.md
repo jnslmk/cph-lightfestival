@@ -23,3 +23,22 @@ Use 70 pixels for gameplay and keep the physical strip length distinct from
 the trailer length. The 5.0 m working estimate describes the Fusion strip.
 The fixture layout and available mounting span for Copenhagen are still to
 be confirmed.
+
+## Appearance of the proposal
+
+[BTF-Lighting’s WS2811 RGB FCOB specifications](https://www.btf-lighting.com/products/fcob-ws2811-rgb-addressable-led-strip-630-720leds)
+list the 630 LED/m board at 10 mm wide with 100 or 71 mm control groups.
+The 720 LED/m board is 12 mm wide with 50 mm groups. The 71 mm option is
+close to the 71.4 mm pitch assumed here. The exact Fusion hardware remains
+unconfirmed. The WS2811 examples are RGB, while Fusion configures RGBW.
+
+The [satin-covered extrusion photo](https://www.led-konzept.de/LED-Alu-Profil-E-schwarz-200cm-inkl-Abdeckung-satiniert-zum-Einschieben)
+and [diffuser comparison](https://www.beeslighting.com/blogs/ideas-advice-blog/led-channel-guide-for-strip-lights)
+inform the soft, continuous line. The study assumes a 10 mm luminous opening
+in a 22 mm channel. Board width alone cannot establish the opening, optical
+transmission or scattering radius. Check a sample under the intended cover.
+
+The simulator keeps each address’s raw RGB output. The projected strip
+blends the outer 16% of each group with its neighbour, leaving the central
+68% uniform. A soft halo surrounds the core. Adjacent groups of the same
+colour meet without gaps. Unlit groups show the unpowered cover.
