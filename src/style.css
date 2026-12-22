@@ -85,10 +85,10 @@ p {
   display: none;
 }
 #left {
-  color: cyan;
+  color: #ff76f9;
 }
 #right {
-  color: #ff749f;
+  color: #57deff;
 }
 output {
   padding: 0 10px;
@@ -115,5 +115,39 @@ output {
   }
   output {
     font-size: 11px;
+  }
+}
+#diffuser {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+header,
+footer,
+section {
+  z-index: 1;
+}
+aside {
+  text-align: right;
+  line-height: 1.55;
+}
+section {
+  font-variant-numeric: tabular-nums;
+  touch-action: none;
+  user-select: none;
+}
+section button:active {
+  background: #fff3;
+}
+#left,
+#right {
+  min-width: 44px;
+  font-size: 16px;
+}
+@media (max-width: 750px) {
+  aside {
+    text-align: center;
   }
 }

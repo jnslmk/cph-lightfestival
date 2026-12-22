@@ -24,7 +24,7 @@ try {
   p.setDefaultTimeout(90000);
   await p.goto("http://localhost:4173/cph-lightfestival/");
   await p.waitForSelector("canvas[data-pose]");
-  const pose = () => p.locator("canvas").getAttribute("data-pose");
+  const pose = () => p.locator("canvas[data-pose]").getAttribute("data-pose");
   const shot = async (n) => {
     await p.waitForTimeout(450);
     await p.screenshot({ path: root + "/" + n + ".png" });
@@ -41,14 +41,24 @@ try {
   await p.keyboard.press("m");
   await shot("pong");
   assert.equal(await pose(), start);
+  await p.keyboard.press("Space");
+  await p.waitForFunction(
+    () => JSON.parse(document.querySelector("canvas").dataset.pose)[1] > 1.8,
+  );
+  await p.waitForFunction(
+    (pose) => document.querySelector("canvas").dataset.pose === pose,
+    start,
+  );
   await p.keyboard.press("Enter");
   await p.waitForSelector("text=Restart");
   await p.keyboard.press("m");
+  await p.keyboard.down("Shift");
   await p.keyboard.down("w");
   await p.waitForFunction(
     () => JSON.parse(document.querySelector("canvas").dataset.pose)[2] < 1.92,
   );
   await p.keyboard.up("w");
+  await p.keyboard.up("Shift");
   const z = JSON.parse(await pose())[2];
   assert.ok(z >= 1.76 && z < 1.92);
   await shot("near");
@@ -66,11 +76,20 @@ try {
     console.log(
       await p.evaluate(async () => {
         const gl = document.querySelector("canvas").getContext("webgl2");
+        // Force fresh frames on slow devices that cache a still view. A one-pixel
+        // readback waits for the full scene to finish, including the glare pass.
         const frames = [];
-        for (let i = 0; i < 32; i++)
-          frames.push(
-            await new Promise((resolve) => requestAnimationFrame(resolve)),
+        const pixel = new Uint8Array(4);
+        for (let i = 0; i < 6; i++) {
+          document.querySelector('[data-view="0"]').click();
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => {
+              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+              resolve();
+            }),
           );
+          frames.push(performance.now());
+        }
         const ms = frames
           .slice(1)
           .map((t, i) => t - frames[i])
@@ -80,9 +99,9 @@ try {
             gl.getExtension("WEBGL_debug_renderer_info")
               .UNMASKED_RENDERER_WEBGL,
           ),
-          fps: 31000 / (frames.at(-1) - frames[0]),
-          median: ms[15],
-          p95: ms[29],
+          fullSceneFps: 5000 / (frames.at(-1) - frames[0]),
+          median: ms[2],
+          intervals: ms,
           bytes: performance
             .getEntriesByType("resource")
             .concat(performance.getEntriesByType("navigation"))
@@ -90,6 +109,23 @@ try {
         };
       }),
     );
+    await p.keyboard.down("a");
+    console.log(
+      "Continuous movement",
+      await p.evaluate(async () => {
+        const times = [];
+        for (let i = 0; i < 14; i++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          times.push(performance.now());
+        }
+        return {
+          width: document.querySelector("canvas").width,
+          fps: 10000 / (times.at(-1) - times[3]),
+        };
+      }),
+    );
+    await p.keyboard.up("a");
+    assert.deepEqual(errors, []);
   }
 } finally {
   await browser.close();

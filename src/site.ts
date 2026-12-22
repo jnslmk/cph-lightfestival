@@ -1,7 +1,9 @@
+import { chassis } from "./chassis";
+import { pavingShadows } from "./shadows";
 import { visitor } from "./visitor";
 import { promenade } from "./promenade";
 import * as T from "three";
-import { Pong, line } from "./game";
+import { line } from "./game";
 import { batch, quay, texture } from "./quay";
 
 const palettes = [
@@ -84,7 +86,24 @@ function wall(width: number, side: number, end: number) {
     g.fillRect(0, 0, w, 500);
     g.fillStyle = "rgba(0,0,10,.64)";
     g.fillRect(0, 0, w, 500);
-    g.fillStyle = "#ffffff45";
+    // Narrow strips of occlusion, slotted fixing channels and colour reflected
+    // from neighbouring tubes break up the flat paint behind the rails.
+    const spacing = (w - 25) / (end ? 5 : 24);
+    for (let i = 0; i < (end ? 6 : 25); i++) {
+      const x = 12.5 + i * spacing;
+      const shade = g.createLinearGradient(x - 23, 0, x + 24, 0);
+      shade.addColorStop(0, "#00000a00");
+      shade.addColorStop(0.4, "#050112a8");
+      shade.addColorStop(0.64, "#05031086");
+      shade.addColorStop(1, "#00000800");
+      g.fillStyle = shade;
+      g.fillRect(x - 23, 0, 47, 500);
+      g.fillStyle = "#ffffff26";
+      g.fillRect(x + 10, 1, 1.3, 497);
+      g.fillStyle = "#06061965";
+      for (let y = 5; y < 500; y += 18) g.fillRect(x + 7, y, 3, 7);
+    }
+    g.fillStyle = "#ffffff65";
     if (end !== -1) {
       const cx = end ? w / 2 : w * 0.18;
       g.font = "bold 118px Arial";
@@ -108,18 +127,16 @@ function wall(width: number, side: number, end: number) {
     }
   });
 }
-export function site(
-  scene: T.Scene,
-  shell: T.Group,
-  game: Pong,
-  config: typeof line,
-) {
+export function site(scene: T.Scene, shell: T.Group, config: typeof line) {
   const history = new T.Group(),
     proposal = new T.Group();
   scene.add(history, proposal);
+  const person = visitor();
+  const shadows = pavingShadows(shell, person);
   batch(shell);
+  chassis(shell);
   promenade(scene, history);
-  history.add(visitor());
+  history.add(person);
   for (const [x, y, z, c, power] of [
     [-2.8, 1.2, 1.6, 0xff3610, 2],
     [-1.9, 1, 1.75, 0xff0055, 1.7],
@@ -138,7 +155,7 @@ export function site(
         g.fillRect(i, j, 1, 1);
       }
   });
-  const u = quay(scene, palette);
+  const u = quay(scene, palette, shadows);
   u.span.value = config.span;
   const black = new T.MeshStandardMaterial({
     color: 0x1d1922,
@@ -229,8 +246,8 @@ export function site(
         for (const s of [-1, 1])
           box(face, x, y + 0.347 * s, 0.186, 0.078, 0.045, 0.089, black);
         aura(face, x, y, 0.011, 0.72, 1.91, tint, 0.47);
-        aura(face, x, y, 0.235, 0.27, 1.29, tint, 1.12);
-        aura(face, x, y, 0.24, 1.45, 2.44, tint, 0.115);
+        aura(face, x, y, 0.235, 0.23, 1.26, tint, 1.18);
+        aura(face, x, y, 0.24, 1.45, 2.44, tint, 0.097);
       }
     }
   }
@@ -328,70 +345,43 @@ export function site(
   const door = new T.PointLight(0xffcc00, 5, 4);
   door.position.set(-6, 2, 0);
   history.add(door);
-  const pixels: T.MeshBasicMaterial[] = [];
-  const pitch = config.span / config.pixels;
-  box(proposal, 0, config.height, 1.31, config.span + 0.14, 0.175, 0.13, black);
-  for (let i = 0; i < config.pixels; i++) {
-    const m = basic(0x224466);
-    pixels.push(m);
-    box(
-      proposal,
-      (i + 0.5 - config.pixels / 2) * pitch,
-      config.height,
-      1.39,
-      pitch * 0.92,
-      0.082,
-      0.035,
-      m,
-    );
-  }
-  for (const s of [-1, 1]) {
-    const c = s < 0 ? 0x00eeff : 0xff165d,
-      x = s * (config.span / 2 + 0.34);
-    box(proposal, x, 1.42, 1.34, 0.12, 0.87, 0.19, black);
-    box(proposal, x, 1.42, 1.44, 0.048, 0.73, 0.02, basic(c));
-    panel(proposal, x, 1.42, 1.47, 1, 2, glow(c, 0.44));
-    const l = new T.PointLight(c, 7, 5);
-    l.position.set(x, 1.55, 2.18);
-    proposal.add(l);
-  }
-  const moving = new T.PointLight(0xe4faff, 2, 2.4);
-  proposal.add(moving);
-  const shine = panel(
+  // Recessed opal channel. Its emitting face is projected by strip.ts.
+  box(
     proposal,
     0,
     config.height,
-    1.43,
-    0.72,
-    0.72,
-    glow(0xb4ffff, 0.78),
+    1.253,
+    config.span + 0.024,
+    0.022,
+    0.042,
+    black,
   );
+  box(
+    proposal,
+    0,
+    config.height,
+    1.275,
+    config.span,
+    config.width,
+    0.006,
+    basic(0x606574),
+  );
+  for (const s of [-1, 1]) {
+    const c = s < 0 ? 0xff00ff : 0x00c8ff,
+      x = s * (config.span / 2 + 0.34);
+    box(proposal, x, 1.42, 1.34, 0.068, 0.58, 0.19, black);
+    box(proposal, x, 1.42, 1.44, 0.012, 0.49, 0.02, basic(c));
+    panel(proposal, x, 1.42, 1.47, 0.45, 1.1, glow(c, 0.36));
+    const l = new T.PointLight(c, 3.8, 5);
+    l.position.set(x, 1.55, 2.18);
+    proposal.add(l);
+  }
   return {
     history,
     proposal,
     update: (d: boolean, t: number) => {
       u.mode.value = Number(d);
       u.clock.value = t;
-      if (!d) return;
-      const pos = game.playing ? game.position : (config.pixels - 1) * 0.5;
-      pixels.forEach((m, i) => {
-        const delta = (pos - i) * (game.target ? 1 : -1);
-        m.color.set(
-          Math.abs(pos - i) <= 0.6
-            ? 0xffffff
-            : Math.abs(i - game.marker(0)) <= 1
-              ? 0x00eeff
-              : Math.abs(i - game.marker(1)) <= 1
-                ? 0xff165d
-                : delta > 0 && delta < 5
-                  ? 0x8ddaff
-                  : 0x234969,
-        );
-      });
-      const x = (pos + 0.5 - config.pixels / 2) * pitch;
-      moving.position.set(x, config.height, 1.87);
-      shine.position.x = x;
-      u.ball.value = x;
     },
   };
 }

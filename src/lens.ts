@@ -53,7 +53,11 @@ export function lens(renderer: T.WebGLRenderer) {
       depthWrite: false,
     }),
   );
-  return (scene: T.Scene, camera: T.Camera) => {
+  return (scene: T.Scene, camera: T.Camera, fast = false) => {
+    if (fast) {
+      renderer.render(scene, camera);
+      return;
+    }
     renderer.getDrawingBufferSize(size);
     target.setSize(size.x, size.y);
     renderer.setRenderTarget(target);

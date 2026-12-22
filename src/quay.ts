@@ -28,7 +28,7 @@ export function batch(group: T.Group) {
   group.clear();
   buckets.forEach((list, m) => group.add(new T.Mesh(mergeGeometries(list), m)));
 }
-export function quay(scene: T.Scene, palette: T.Texture) {
+export function quay(scene: T.Scene, palette: T.Texture, shadows: T.Texture) {
   let seed = 142;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const noise = texture(512, 512, (g) => {
@@ -60,7 +60,7 @@ export function quay(scene: T.Scene, palette: T.Texture) {
         shadow(s * 0.41, a, 0.56, 0.47);
         shadow(s * 4.52, a * 0.92, 0.66, 0.42);
       }
-    shadow(-2.39, 2.13, 0.45, 0.28);
+
     shadow(-7.2, 4.5, 2, 2.8);
     shadow(0.82, -2.14, 1.42, 1.16);
   });
@@ -68,11 +68,12 @@ export function quay(scene: T.Scene, palette: T.Texture) {
   const uniforms = {
     shore: { value: waterfront(city, rand) },
     contacts: { value: contact },
+    shadows: { value: shadows },
     noiseMap: { value: noise },
     palette: { value: palette },
     mode: { value: 0 },
     clock: { value: 0 },
-    ball: { value: 0 },
+
     span: { value: 5 },
     spill: { value: 1.0 },
     roughness: { value: 0.44 },
@@ -85,7 +86,7 @@ export function quay(scene: T.Scene, palette: T.Texture) {
       uniforms,
       vertexShader,
       fragmentShader: `
- varying vec3 p;uniform sampler2D shore,contacts,noiseMap,palette;uniform float clock,mode,ball,span,spill,roughness;
+ varying vec3 p;uniform sampler2D shore,contacts,shadows,noiseMap,palette;uniform float clock,mode,span,spill,roughness;
  void main(){
  vec2 q=p.xz;vec3 eye=normalize(cameraPosition-p);
  float d=length(cameraPosition-p);
@@ -104,8 +105,8 @@ export function quay(scene: T.Scene, palette: T.Texture) {
  float visibility=smoothstep(-.8,.15,max(edge.x,edge.y));
  vec3 light=tint*(.52+refl*.58)*exp(-dist*.29);
  if(mode>.5){
- vec2 a=vec2(q.x,abs(q.y)-1.4);
- light=vec3(.07,.34,.6)*exp(-dist*.6)+vec3(.01,.9,1.)*exp(-length(a+vec2(.4*span,0.)))+vec3(1.,.02,.15)*exp(-length(a-vec2(.4*span,0.)))+vec3(.8)*exp(-length(a-vec2(ball,0.))*1.6);
+ vec2 a=vec2(q.x,q.y-1.4);
+ light=vec3(.07,.34,.6)*exp(-dist*.6)+vec3(1.,.01,.92)*exp(-length(a+vec2(.5*span,0.)))+vec3(.01,.77,1.)*exp(-length(a-vec2(.5*span,0.)));
  }
  vec2 seams=abs(fract((q+vec2(.0,.4))/vec2(2.6,1.65))-.5);
  float joint=smoothstep(.0008,.002+d*.00027,min(seams.x,seams.y));
@@ -120,15 +121,17 @@ export function quay(scene: T.Scene, palette: T.Texture) {
  col*=.05+.95*texture2D(contacts,vec2(.5)+vec2(q.x,-q.y)/vec2(16.,8.)).r;
  if(mode<.5 && q.x>4.5){
  float blue=smoothstep(4.5,6.6,q.x)*exp(-abs(q.y)*.46);
- col+=vec3(.0,.33,.98)*blue;
+ col+=vec3(.0,.25,.78)*blue*(.69+.38*cloud+.23*grit);
  }
  if(q.y>1.45){
  float road=smoothstep(1.46,1.51,q.y);
  col*=mix(vec3(1.),vec3(1.,.51,.64),road);
  col*=.32+.41*texture2D(noiseMap,q*.147).b+.45*aggregate+.39*fleck+.57*flake;
+ float wear=textureLod(noiseMap,q*vec2(.018,.11),.5).b;
+ col*=.79+.15*wear+.22*grit;
  col*=(.15+.85*curbGap)*(.28+.72*course);
- col+=vec3(.038,.03,.046)*(1.-track);
- if(q.y>7.7)col*=1.53;
+ col+=vec3(.032,.025,.042)*(1.-track);
+ if(q.y>7.7)col*=1.05;
  if(mode<.5){
  col+=vec3(.61,.002,.006)*exp(-length((q-vec2(-1.,3.))*vec2(.45,.84)))*(.4+grain.x);
  col+=vec3(.69,.17,.011)*exp(-length((q-vec2(-6.,3.5))*vec2(.32,.68)))*(.3+aggregate);
@@ -138,13 +141,13 @@ export function quay(scene: T.Scene, palette: T.Texture) {
  vec2 cell=vec2(mod(q.x+3.125,3.05)-1.525,q.y-5.63);
  vec2 a=abs(cell);
  if(a.x<.94&&a.y<1.20)col*=.53;
- if(a.x<.75&&a.y<1.01){
+ if(a.x<.79&&a.y<1.05){
  vec2 bed=abs(cell-.115*eye.xz/max(.01,eye.y));
  float mesh=smoothstep(.15,.26,length(fract(bed*23.)-.5));
- if(max(bed.x/.75,bed.y/1.01)>1.)col*=.046;
+ if(max(bed.x/.79,bed.y/1.05)>1.)col*=.046;
  else {
  vec3 bounce=mode<.5?mix(vec3(.86,.11,.025),vec3(.39,.012,.22),smoothstep(3.,8.,q.x)):vec3(.02,.1,.17);
- col=(col+bounce*exp(-abs(cell.y+.28)*2.1)*.84)*(.22+.78*mesh)*(.7+.5*aggregate);
+ col=(col+bounce*exp(-abs(cell.y+.28)*2.1)*.84)*(.22+.78*mesh)*(.6+.58*aggregate);
  }
  }
  }
@@ -158,6 +161,11 @@ export function quay(scene: T.Scene, palette: T.Texture) {
  col*=1.-.7*exp(-abs(q.y-1.23)*6.)*(1.-smoothstep(4.7,5.,abs(q.x)));
  col*=1.-.77*exp(-length((q-vec2(-2.37,2.36))*vec2(4.,1.4)));
  }
+ // The red and green channels carry independent geometry projections.
+ vec2 uvShadow=vec2(.5)+vec2(q.x,-q.y)/vec2(16.,8.);
+ vec2 occlusion=textureLod(shadows,uvShadow,1.7).rg;
+ col*=mix(vec3(1.),vec3(.62,.67,.78),1.-occlusion.r);
+ if(mode<.5)col*=.44+.56*occlusion.g;
  if(q.y< -7.){
  vec2 ripple=texture2D(noiseMap,q*vec2(.006,.078)+clock*.005).rg;
  ripple+=.55*texture2D(noiseMap,q*vec2(.018,.28)-clock*.004).rg;
@@ -174,7 +182,9 @@ export function quay(scene: T.Scene, palette: T.Texture) {
  for(int row=0;row<4;row++){
  streak+=textureLod(shore,vec2(coord.x+r.x*.62,.18+.225*float(row)),3.45).rgb;
  }
- col=vec3(.005,.009,.021)*(.25+.68*ripple.y)+(mirrorLight*.225+streak*.33)*(.34+.68*ripple.y)+light*.35;
+ col=vec3(.004,.008,.019)*(.25+.68*ripple.y)+(mirrorLight*.22+streak*.32)*(.25+.8*ripple.y)+light*.35;
+ float spark=pow(max(0.,cos((hit.x+r.x*95.)*1.164)),9.);
+ col+=vec3(.27,.16,.069)*spark*smoothstep(.35,1.1,ripple.x)*smoothstep(7.,32.,-q.y);
  }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
@@ -240,7 +250,7 @@ export function quay(scene: T.Scene, palette: T.Texture) {
     const roof = new T.MeshBasicMaterial({ color: 0x151623 });
     for (let i = -6 + k; i <= 6; i += 4)
       for (const side of [-1, 1]) {
-        const h = 7 + rand() * 6,
+        const h = 9 + rand() * 4,
           z = side === 1 ? 38 : -136 - rand() * 14;
         for (const [w, y, depth, m] of [
           [25, h, 16, mat],
@@ -272,7 +282,10 @@ export function quay(scene: T.Scene, palette: T.Texture) {
           if (y !== h) {
             const pos = o.geometry.attributes.position;
             for (let j = 0; j < pos.count; j++) {
-              if (pos.getY(j) > 0) pos.setZ(j, pos.getZ(j) * 0.52);
+              if (pos.getY(j) > 0) {
+                pos.setZ(j, pos.getZ(j) * (k === 2 ? 0.18 : 0.52));
+                pos.setX(j, pos.getX(j) * (k === 1 ? 0.79 : 0.98));
+              }
             }
           }
           o.position.set(i * 25, level, z);
@@ -283,7 +296,7 @@ export function quay(scene: T.Scene, palette: T.Texture) {
               flank.rotation.y = Math.PI / 2;
               flank.position.set(
                 sign * (145 + 5 * Math.sin(i)),
-                level - 2.8,
+                level - 0.8 + 0.8 * Math.cos(i * 3),
                 i * 25,
               );
               city.add(flank);
@@ -292,7 +305,21 @@ export function quay(scene: T.Scene, palette: T.Texture) {
         }
       }
   }
-  const warm = new T.MeshBasicMaterial({ color: 0xffc989 });
+  const warm = new T.MeshBasicMaterial({ color: new T.Color(3, 1.6, 0.64) });
+  // Navigation lights, warehouse stacks and the lit facades behind the ferry.
+  const brick = new T.MeshBasicMaterial({ color: 0x231e21 });
+  for (let i = 0; i < 80; i++) {
+    const x = -94 - rand() * 12,
+      z = -36 + rand() * 52;
+    const h = rand() * 0.65 + 0.12;
+    const pier = new T.Mesh(new T.BoxGeometry(0.4, h * 0.3, 0.32), warm);
+    pier.position.set(x, h + 1, z);
+    city.add(pier);
+    if (i % 7) continue;
+    const stack = new T.Mesh(new T.BoxGeometry(0.64, 12, 0.78), brick);
+    stack.position.set(-142, 5 + rand() * 2, z);
+    city.add(stack);
+  }
   for (let i = 0; i < 230; i++) {
     const w = 0.04 + rand() * 0.19;
     const point = new T.Mesh(new T.BoxGeometry(w, w, w), warm);

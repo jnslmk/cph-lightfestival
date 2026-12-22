@@ -6,7 +6,20 @@ export const wells = [-1.6, 1.45, 4.5, 7.55];
 export function promenade(scene: T.Scene, historical: T.Group) {
   const furniture = new T.Group();
   const iron = new T.MeshStandardMaterial({ color: 0x282028, roughness: 0.7 });
-  const oak = new T.MeshStandardMaterial({ color: 0x714824 });
+  const grain = texture(256, 128, (g) => {
+    g.fillStyle = "#89532a";
+    g.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 130; i++) {
+      g.fillStyle = i % 4 ? "#28140e32" : "#e6bb7536";
+      g.fillRect((i * 71) % 137, (i * 59) % 128, 35 + (i % 85), 0.5 + (i % 2));
+    }
+  });
+  const oak = new T.MeshStandardMaterial({
+    map: grain,
+    roughness: 0.71,
+    bumpMap: grain,
+    bumpScale: 0.001,
+  });
   const rim = new T.MeshStandardMaterial({
     color: 0x685756,
     roughness: 0.42,
@@ -28,8 +41,8 @@ export function promenade(scene: T.Scene, historical: T.Group) {
   }
   for (const x of wells) {
     for (const i of [-1, 1]) {
-      bar(x + i * 0.839, 0.009, 5.63, 0.18, 0.018, 2.38, rim);
-      bar(x, 0.009, 5.63 + i * 1.1, 1.5, 0.018, 0.18, rim);
+      bar(x + i * 0.86, 0.009, 5.63, 0.14, 0.018, 2.38, rim);
+      bar(x, 0.009, 5.63 + i * 1.12, 1.58, 0.018, 0.14, rim);
       for (let j = -1; j < 2; j++)
         bar(x + i * 0.84, 0.02, 5.63 + j * 0.92, 0.028, 0.009, 0.028, iron);
     }
@@ -37,7 +50,7 @@ export function promenade(scene: T.Scene, historical: T.Group) {
   for (let i = 0; i < 5; i++) {
     const x = -7.04 - i * 0.91;
     for (let j = 0; j < 7; j++)
-      bar(x, 0.28, 3.35 + j * 0.42, 0.55, 0.42, 0.406, oak);
+      bar(x, 0.28, 3.35 + j * 0.42, 0.48, 0.42, 0.392, oak);
     bar(x, 0.09, 4.61, 0.48, 0.18, 2.8, iron);
   }
   for (let i = 0; i < 4; i++) {
@@ -47,7 +60,7 @@ export function promenade(scene: T.Scene, historical: T.Group) {
   // Harbour ferry and moorings beyond the quay.
   const hull = new T.MeshBasicMaterial({ color: 0x5b3931 });
   const cabin = new T.MeshBasicMaterial({ color: 0x7d7771 });
-  const light = new T.MeshBasicMaterial({ color: 0xffe6bd });
+  const light = new T.MeshBasicMaterial({ color: new T.Color(4, 3.2, 2.3) });
   bar(-66, 0.48, -8.6, 3.9, 0.94, 11, hull);
   bar(-66, 1.34, -8.6, 3.6, 0.89, 9.3, cabin);
   bar(-66, 1.92, -8.6, 3.95, 0.15, 9.7, iron);
@@ -63,6 +76,11 @@ export function promenade(scene: T.Scene, historical: T.Group) {
     bar(-64.03, 1.93, -10.7 + i * 0.89, 0.13, 0.087, 0.73, light);
     bar(-65.9, 2.4, -9.8 + i * 0.51, 1.73, 0.65, 0.49, cabin);
   }
+  for (let i = -9; i <= 9; i++) {
+    bar(-64.1, 2.17, -8.6 + i * 0.5, 0.06, 0.46, 0.035, iron);
+    bar(-64.11, 0.84, -8.6 + i * 0.52, 0.08, 0.048, 0.5, i % 3 ? cabin : light);
+  }
+  bar(-64.1, 2.4, -8.6, 0.06, 0.055, 9.3, cabin);
   bar(-66, 2.98, -8, 0.055, 2.7, 0.055, iron);
   bar(-66, 4.35, -8, 0.14, 0.12, 0.14, light);
   for (const z of [-3.8, -1.7, 1.85, 3.82]) {

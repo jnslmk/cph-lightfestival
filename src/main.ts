@@ -1,3 +1,6 @@
+import { Sounds } from "./audio";
+import { Walker } from "./motion";
+import { diffuser } from "./strip";
 import { lens } from "./lens";
 import "./style.css";
 import * as T from "three";
@@ -21,11 +24,17 @@ const poses = [
   [-9, 1.52, -6, -1.2, 1.72, 0, 48],
 ];
 const buttons = document.querySelectorAll<HTMLButtonElement>("[data-view]");
-const game = new Pong();
+const sounds = new Sounds();
+const game = new Pong((cue, volume) => sounds.play(cue, volume));
+const walker = new Walker();
+const strip = diffuser();
+let lookingUntil = 0;
+let dirty = true;
 const keys = new Set<string>();
 let view = 0,
   draft = false;
 function resize() {
+  dirty = true;
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.fov =
@@ -39,6 +48,7 @@ function resize() {
 function bookmark(i: number) {
   view = i;
   const [x, y, z, a, b, c] = poses[i];
+  walker.reset(y);
   camera.position.set(x, y, z);
   camera.rotation.order = "YXZ";
   camera.lookAt(a, b, c);
@@ -55,6 +65,8 @@ canvas.onclick = (e) => {
 };
 canvas.onpointermove = (e) => {
   if (!document.pointerLockElement && !e.buttons) return;
+  dirty = true;
+  lookingUntil = performance.now() + 180;
   camera.rotation.y -= e.movementX * 0.003;
   camera.rotation.x = T.MathUtils.clamp(
     camera.rotation.x - e.movementY * 0.003,
@@ -62,36 +74,47 @@ canvas.onpointermove = (e) => {
     1.5,
   );
 };
-function walk(dt: number) {
-  const axis = (a: string, b: string) =>
-    Number(keys.has(a)) - Number(keys.has(b));
-  const v = new T.Vector3(axis("KeyD", "KeyA"), 0, axis("KeyS", "KeyW"))
-    .normalize()
-    .multiplyScalar(3 * dt)
-    .applyAxisAngle(new T.Vector3(0, 1, 0), camera.rotation.y);
-  const p = camera.position;
-  const blocked = (x: number, z: number) =>
-    Math.abs(x) > 19 ||
-    z < -6.8 ||
-    z > 16 ||
-    (!draft &&
-      Math.hypot(x + 2.39, z - 2.13) <
-        Math.min(0.43, Math.hypot(p.x + 2.39, p.z - 2.13))) ||
-    (x > -11.9 && x < -7.3 && z > -0.54 && z < 2.77) ||
-    (x > -12 && x < -6.5 && z > 2.67 && z < 6.8) ||
-    (Math.abs(x) < 5.43 && Math.abs(z) < 1.76) ||
-    (x > -0.28 && x < 1.92 && z < 0 && z > -3);
-  if (!blocked(p.x + v.x, p.z)) p.x += v.x;
-  if (!blocked(p.x, p.z + v.z)) p.z += v.z;
-}
 async function init() {
   const shell = (
     await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + "trailer.glb")
   ).scene;
   scene.add(shell);
-  const { history, proposal, update } = site(scene, shell, game, line);
+  const { history, proposal, update } = site(scene, shell, line);
+  const output = el("output"),
+    play = el("#play");
+  let time = 0,
+    last = performance.now(),
+    held = false;
+  // Advance to input time before judging it. Rendering never determines the hitbox.
+  function advance(now = performance.now(), edge?: number) {
+    const dt = Math.max(0, now - last);
+    last = Math.max(last, now);
+    if (!draft || document.hidden) return;
+    time += dt;
+    game.tick(Math.floor(time), edge, held || keys.has("KeyF"));
+    strip.draw(game.frame);
+    const idle = game.phase === "idle";
+    const caption = idle
+      ? "Hold F to play"
+      : game.demo
+        ? "Demo · hold F to join"
+        : ["score", "game_over", "applause"].includes(game.phase)
+          ? (game.target ? "F" : "J") + " wins"
+          : game.lives.join("  –  ") + " lives";
+    if (output.textContent !== caption) output.textContent = caption;
+    const label = idle || game.demo ? "Start" : "Restart";
+    if (play.textContent !== label) play.textContent = label;
+    output.dataset.phase = game.phase;
+    output.dataset.head = String(game.head);
+    output.dataset.returns = String(game.good + game.perfect);
+  }
   function switchMode(value: boolean) {
+    advance();
+    held = false;
+    dirty = true;
     draft = value;
+    if (draft) sounds.unlock();
+    else sounds.pause();
     history.visible = !draft;
     proposal.visible = draft;
     el("section").hidden = !draft;
@@ -101,60 +124,108 @@ async function init() {
   switchMode(false);
   el("#study").onclick = () => switchMode(false);
   el("#draft").onclick = () => switchMode(true);
-  el("#play").onclick = () => game.start();
-  el("#left").onpointerdown = () => game.press(0);
-  el("#right").onpointerdown = () => game.press(1);
+  function start() {
+    sounds.unlock();
+    advance();
+    game.start(Math.floor(time));
+    advance();
+  }
+  play.onclick = start;
+  for (const [side, id] of ["#left", "#right"].entries()) {
+    const beam = el(id);
+    beam.onpointerdown = (e) => {
+      beam.setPointerCapture(e.pointerId);
+      if (side === 0) held = true;
+      advance(performance.now(), side);
+    };
+    beam.onlostpointercapture = () => {
+      if (side === 0) held = false;
+    };
+    beam.onclick = (e) => {
+      if (e.detail === 0) advance(performance.now(), side);
+    };
+  }
   onkeydown = (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.repeat) {
+      if (e.code === "Space" && !(e.target instanceof HTMLButtonElement))
+        e.preventDefault();
+      return;
+    }
+    if (
+      (e.code === "Space" || e.code === "Enter") &&
+      e.target instanceof HTMLButtonElement &&
+      e.target.matches(":focus-visible")
+    )
+      return;
     keys.add(e.code);
-    if (e.repeat) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      walker.jump();
+    }
     if (e.code === "KeyR") bookmark(0);
     if (["Digit1", "Digit2", "Digit3"].includes(e.code))
       bookmark(Number(e.code.slice(-1)) - 1);
     if (e.code === "KeyM") switchMode(!draft);
     if (draft && e.code === "Enter") {
       e.preventDefault();
-      game.start();
+      start();
     }
     if (draft && ["KeyF", "KeyJ"].includes(e.code))
-      game.press(Number(e.code === "KeyJ"));
+      advance(performance.now(), Number(e.code === "KeyJ"));
   };
-  onkeyup = (e) => keys.delete(e.code);
-  onblur = () => keys.clear();
-  el("p").remove();
-  let stalls = 0,
-    slow = false,
+  onkeyup = (e) => {
+    keys.delete(e.code);
+    if (e.code === "KeyF") advance();
+  };
+  onblur = () => {
+    keys.clear();
+    held = false;
+  };
+  document.onvisibilitychange = () => {
     last = performance.now();
-  renderer.setAnimationLoop((now) => {
-    const dt = Math.max(0, (now - last) / 1000);
-    last = now;
-    // Reduce fill cost during interaction on slow devices. Restore full detail at rest.
-    if (dt > 0.09 && ++stalls >= 4) slow = true;
-    const active =
-      keys.size > 0 || document.pointerLockElement || (draft && game.playing);
-    const ratio = slow && active ? Math.min(1, 640 / innerWidth) : 1;
-    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    for (let left = Math.min(dt, 0.5); left > 0; left -= 0.05)
-      walk(Math.min(left, 0.05));
-    if (draft) {
-      game.tick(dt);
-      const [a, b] = game.points;
-      el("#play").textContent = game.playing
-        ? "Restart"
-        : game.time
-          ? "Start 60 s"
-          : "Play again";
-      el("output").textContent = game.playing
-        ? a + " — " + b + " / " + Math.ceil(game.time) + " s"
-        : game.time
-          ? "Return at your colour"
-          : a +
-            " — " +
-            b +
-            " / " +
-            (a === b ? "Draw" : a > b ? "F wins" : "J wins");
+    if (document.hidden) sounds.pause();
+    else if (draft) sounds.unlock();
+  };
+  el("p").remove();
+  const gl = renderer.getContext();
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  let slow = Boolean(
+    info &&
+    /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)),
+  );
+  let stalls = 0,
+    previous = performance.now(),
+    activeUntil = 0;
+  renderer.setAnimationLoop(() => {
+    const now = performance.now(),
+      dt = Math.max(0, (now - previous) / 1000);
+    previous = now;
+    if (document.hidden) return;
+    advance(now);
+    if (!draft && dt > 0.09 && ++stalls >= 4) slow = true;
+    if (
+      walker.moving ||
+      ["KeyW", "KeyS", "KeyA", "KeyD"].some((k) => keys.has(k))
+    ) {
+      walker.move(camera.position, camera.rotation.y, keys, draft, dt);
+      dirty = true;
+      activeUntil = now + 180;
     }
+    const active = now < activeUntil || now < lookingUntil;
+    const ratio = slow && active ? Math.min(1, 420 / innerWidth) : 1;
+    if (renderer.getPixelRatio() !== ratio) {
+      renderer.setPixelRatio(ratio);
+      dirty = true;
+    }
+    // Retain still views on software rasterizers. Otherwise the water alone
+    // can queue seconds of WebGL work in front of the next input.
+    if (!dirty && (draft || slow)) return;
+    dirty = false;
     update(draft, now / 1000);
-    render(scene, camera);
+    render(scene, camera, ratio < 1);
+    strip.project(camera, draft);
+    strip.draw(game.frame);
     canvas.dataset.pose = JSON.stringify([
       ...camera.position.toArray(),
       ...camera.quaternion.toArray(),
