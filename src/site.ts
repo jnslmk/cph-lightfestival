@@ -1,3 +1,4 @@
+import { festivalDuo } from "./duo";
 import { chassis } from "./chassis";
 import { pavingShadows } from "./shadows";
 import { visitor } from "./visitor";
@@ -132,7 +133,11 @@ export function site(scene: T.Scene, shell: T.Group, config: typeof line) {
     proposal = new T.Group();
   scene.add(history, proposal);
   const person = visitor();
-  const shadows = pavingShadows(shell, person);
+  const duo = festivalDuo();
+  const fill = new T.PointLight(0xffdfc4, 5.15, 4.3);
+  fill.position.set(3.77, 2.82, 4.9);
+  scene.add(duo, fill);
+  const shadows = pavingShadows(shell, person, duo);
   batch(shell);
   chassis(shell);
   promenade(scene, history);
@@ -378,6 +383,7 @@ export function site(scene: T.Scene, shell: T.Group, config: typeof line) {
   }
   return {
     history,
+    duo,
     proposal,
     updateBeds: u.updateBeds,
     update: (d: boolean, t: number) => {

@@ -222,9 +222,10 @@ export function quay(scene: T.Scene, palette: T.Texture, shadows: T.Texture) {
  col*=1.-.7*exp(-abs(q.y-1.23)*6.)*(1.-smoothstep(4.7,5.,abs(q.x)));
  col*=1.-.77*exp(-length((q-vec2(-2.37,2.36))*vec2(4.,1.4)));
  }
- // The red and green channels carry independent geometry projections.
+ // The RGB channels hold the trailer, historical visitor and pair respectively.
  vec2 uvShadow=vec2(.5)+vec2(q.x,-q.y)/vec2(16.,8.);
- vec2 occlusion=textureLod(shadows,uvShadow,1.7).rg;
+ vec3 occlusion=textureLod(shadows,uvShadow,1.7).rgb;
+ col*=.36+.64*occlusion.b;
  col*=mix(vec3(1.),vec3(.62,.67,.78),1.-occlusion.r);
  if(mode<.5)col*=.44+.56*occlusion.g;
  if(q.y< -7.){

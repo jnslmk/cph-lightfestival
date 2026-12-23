@@ -244,3 +244,32 @@ test("steering over the rim during compression preserves a hit, then lands on pa
   assert.equal(walker.moving, false);
   assert.equal(p.y, 1.57);
 });
+
+test("the camera stops at each trophy visitor and can back away in either mode", () => {
+  for (const draft of [true, false]) {
+    for (const [x, z] of [
+      [3.05, 3.4],
+      [3.72, 2.98],
+    ]) {
+      const { p, step } = setup(x, 6, draft);
+      step(1, "ShiftLeft", "KeyW");
+      assert.ok(p.z >= z + 0.41 && p.z < z + 0.46);
+      step(1, "KeyS");
+      assert.ok(p.z > 5);
+    }
+  }
+});
+
+test("approaching the raised elbow or jumping toward the cup stops outside the arm", () => {
+  for (const draft of [true, false]) {
+    const { p, step, walker } = setup(2.62, 4.2, draft);
+    step(0.35, "KeyW");
+    assert.ok(p.z > 3.93 && p.z < 3.97);
+    walker.jump();
+    step(0.25, "ShiftLeft", "KeyW");
+    assert.ok(p.y > 2.1);
+    assert.ok(Math.hypot(p.x - 2.67, p.z - 3.7) >= 0.24);
+    step(0.75, "KeyS");
+    assert.ok(p.z > 5);
+  }
+});
