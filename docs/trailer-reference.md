@@ -28,10 +28,10 @@ GNIST estimate and the ISO reference, view the side or end elevations, and
 export the current envelope as an OBJ. The mesh uses metres, Y up, with the
 origin at pavement level under the centre of the body.
 
-| Model | Body length | Body width | Body height | Ground to body |
-| --- | ---: | ---: | ---: | ---: |
-| GNIST working estimate | 10.0 m | 2.438 m (assumed) | 2.7 m | 0.6 m |
-| ISO 668 30 ft reference (1BB) | 9.125 m | 2.438 m | 2.591 m | 0 m (reference only) |
+| Model                         | Body length |        Body width | Body height |       Ground to body |
+| ----------------------------- | ----------: | ----------------: | ----------: | -------------------: |
+| GNIST working estimate        |      10.0 m | 2.438 m (assumed) |       2.7 m |                0.6 m |
+| ISO 668 30 ft reference (1BB) |     9.125 m |           2.438 m |     2.591 m | 0 m (reference only) |
 
 The GNIST length and height are provisional estimates from the near-frontal
 side photo. Its roughly 1,235 × 325 px envelope, 70–80 px lit tube sections and
@@ -48,9 +48,9 @@ mobile trailer, and its ISO classification remains unverified.
 Confirm the dimensions with [GNIST](https://gnist.show/contact.htm) before
 using the model for physical mounting.
 
-| Measurement | Use in the Pong model |
-| --- | --- |
-| Exterior body length, width and height | Scale the trailer shell |
-| Ground-to-body and ground-to-mounting heights in parked position | Place the light line and player inputs |
-| Clear mounting length, vertical rail positions, and door swing | Lay out the playable line and keep entrances accessible |
-| Available player standing area at each end | Place the two break-beam inputs |
+| Measurement                                                      | Use in the Pong model                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------- |
+| Exterior body length, width and height                           | Scale the trailer shell                                 |
+| Ground-to-body and ground-to-mounting heights in parked position | Place the light line and player inputs                  |
+| Clear mounting length, vertical rail positions, and door swing   | Lay out the playable line and keep entrances accessible |
+| Available player standing area at each end                       | Place the two break-beam inputs                         |

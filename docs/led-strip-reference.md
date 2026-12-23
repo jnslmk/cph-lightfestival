@@ -14,10 +14,10 @@ The upstream code establishes the number of game pixels but leaves the
 hardware SKU unspecified. Compute physical length by dividing 70 by the
 number of individually addressable segments per metre.
 
-| BTF-Lighting variant | Addressable pitch | Active length for 70 pixels |
-| --- | ---: | ---: |
-| [24 V, 784 LED/m](https://www.btf-lighting.com/products/fcob-ws2814-rgbw-addressable-led-strip-784leds) | 14 segments/m (about 71.4 mm each) | **5.0 m**, working estimate |
-| [24 V, 896 LED/m](https://www.btf-lighting.com/products/fcob-ws2814-rgbw-addressable-led-strip-dc24v-896leds) | 16 segments/m (62.5 mm each) | **4.375 m** |
+| BTF-Lighting variant                                                                                          |                  Addressable pitch | Active length for 70 pixels |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------: | --------------------------: |
+| [24 V, 784 LED/m](https://www.btf-lighting.com/products/fcob-ws2814-rgbw-addressable-led-strip-784leds)       | 14 segments/m (about 71.4 mm each) | **5.0 m**, working estimate |
+| [24 V, 896 LED/m](https://www.btf-lighting.com/products/fcob-ws2814-rgbw-addressable-led-strip-dc24v-896leds) |       16 segments/m (62.5 mm each) |                 **4.375 m** |
 
 Use 70 pixels for gameplay and keep the physical strip length distinct from
 the trailer length. The 5.0 m working estimate describes the Fusion strip.
