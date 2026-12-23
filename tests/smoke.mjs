@@ -40,7 +40,7 @@ try {
   );
   assert.equal(await pressed("#pong"), "true");
   assert.equal(await pressed('[data-view="0"]'), "true");
-  await p.waitForSelector("text=Demo · hold F to join");
+  await p.waitForSelector("text=Demo (hold F to join)");
   await shot("first");
   await p.keyboard.press("2");
   await shot("player");

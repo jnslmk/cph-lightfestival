@@ -6,32 +6,47 @@ body {
     14px Arial,
     sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  --bottom: max(4%, env(safe-area-inset-bottom));
+}
+canvas,
+#move,
+section,
+#jump {
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 canvas {
-  touch-action: none;
   display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 header,
 footer,
 section,
 p {
   position: absolute;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  left: 3%;
-  right: 3%;
+  left: max(3%, env(safe-area-inset-left));
+  right: max(3%, env(safe-area-inset-right));
   pointer-events: none;
 }
 header {
-  top: 4%;
+  top: max(4%, env(safe-area-inset-top));
 }
 footer {
-  bottom: 4%;
+  bottom: var(--bottom);
 }
 strong {
-  font-size: 28px;
-  letter-spacing: -1px;
+  font-size: 24px;
+  letter-spacing: -0.035em;
 }
 small {
   display: block;
@@ -40,15 +55,19 @@ small {
   margin-top: 5px;
 }
 nav,
-section {
+section,
+.camera,
+#move,
+#jump {
   display: flex;
   pointer-events: auto;
-  background: #090c15cf;
+  background: #090c15e6;
   padding: 4px;
   border: 1px solid #ffffff36;
   border-radius: 8px;
 }
-button {
+button,
+select {
   color: white;
   background: transparent;
   border: 0;
@@ -56,11 +75,20 @@ button {
   padding: 12px 16px;
   cursor: pointer;
   font-weight: 600;
+  touch-action: manipulation;
 }
-button:hover {
-  background: #ffffff24;
+@media (hover: hover) {
+  button:hover {
+    background: #ffffff24;
+  }
 }
-button[aria-pressed="true"] {
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid #57deff;
+  outline-offset: 2px;
+}
+button[aria-pressed="true"],
+#play {
   background: #faf9f4;
   color: #12131c;
 }
@@ -80,41 +108,32 @@ output {
   font-size: 13px;
   text-shadow: 0 1px 5px black;
 }
+aside {
+  text-align: right;
+  line-height: 1.55;
+}
 section,
 p {
   margin: auto;
   width: max-content;
 }
 p {
-  top: 16%;
+  top: 32%;
 }
-/* The pads sit under the picture, so nothing covers the line or the crest. */
 section {
-  bottom: calc(4% + 72px);
+  bottom: calc(var(--bottom) + 72px);
   gap: 4px;
+  font-variant-numeric: tabular-nums;
 }
 section div {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 4px;
   min-width: 168px;
 }
-section div button {
+#play {
   padding: 6px 16px;
-}
-[hidden] {
-  display: none;
-}
-#left {
-  color: #ff76f9;
-  background: #ff00be2e;
-}
-#right {
-  color: #57deff;
-  background: #00aaff2e;
-}
-output {
-  padding: 0 10px;
 }
 #left,
 #right {
@@ -122,62 +141,255 @@ output {
   min-height: 52px;
   font-size: 18px;
 }
-@media (max-width: 750px) {
-  header,
-  footer {
-    flex-direction: column;
-    gap: 14px;
-    text-align: center;
+#left {
+  color: #ff93f5;
+  background: #ff00be2e;
+}
+#right {
+  color: #73e5ff;
+  background: #00aaff2e;
+}
+section button:active,
+#jump:active {
+  filter: brightness(1.6);
+}
+#play:active {
+  filter: brightness(0.8);
+}
+.camera {
+  align-items: center;
+  position: relative;
+}
+.camera svg {
+  position: absolute;
+  left: 11px;
+  pointer-events: none;
+}
+select {
+  height: 44px;
+  color-scheme: dark;
+  padding: 0 4px 0 32px;
+  width: 112px;
+  font-size: 16px;
+}
+#move.touch,
+#jump.touch,
+.touch,
+.camera,
+[hidden] {
+  display: none;
+}
+
+/* Keep all five viewpoints within reach without a second navigation bar. */
+@media (max-width: 900px), (any-pointer: coarse), (max-height: 520px) {
+  body {
+    --bottom: max(12px, env(safe-area-inset-bottom));
   }
-  button {
-    padding: 10px;
-    font-size: 12px;
+  header {
+    top: max(14px, env(safe-area-inset-top));
+    gap: 10px;
+  }
+  footer nav {
+    display: none;
+  }
+  .camera {
+    display: flex;
+  }
+  footer {
+    justify-content: center;
   }
   aside {
-    font-size: 11px;
+    text-align: center;
   }
-  /* One thumb on each side of the phone. */
+  strong {
+    font-size: 20px;
+  }
+  nav button {
+    padding: 0 10px;
+    min-height: 44px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
   section {
-    bottom: calc(4% + 104px);
+    bottom: calc(var(--bottom) + 56px);
     width: auto;
-    max-width: none;
-    justify-content: space-between;
+    max-width: 390px;
+  }
+  section div {
+    min-width: 0;
+    flex: 1;
+  }
+  #play {
+    min-height: 44px;
+    width: 100%;
+    max-width: 124px;
   }
   #left,
   #right {
-    min-width: 84px;
-    min-height: 72px;
-    font-size: 26px;
-  }
-  footer nav button {
-    padding: 10px 8px;
-  }
-  i {
-    display: none;
+    align-self: stretch;
+    width: 27%;
+    min-width: 0;
+    padding: 0 5px;
   }
   output {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
-header,
-footer,
-section {
-  z-index: 1;
+@media (max-width: 830px) and (height > 520px), (width < 480px) {
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .title {
+    text-wrap: balance;
+    max-width: 200px;
+  }
+  small {
+    display: none;
+  }
+  header nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  nav button {
+    flex: auto;
+    padding-inline: 3px;
+  }
+  em {
+    margin-left: 2px;
+  }
 }
-aside {
-  text-align: right;
-  line-height: 1.55;
+@media (max-width: 370px) {
+  strong {
+    font-size: 17px;
+  }
+  nav button {
+    font-size: 12px;
+  }
+  em {
+    display: none;
+  }
+  #left,
+  #right {
+    width: 25%;
+  }
 }
-section {
-  font-variant-numeric: tabular-nums;
-  touch-action: none;
-  user-select: none;
-}
-section button:active {
-  background: #fff3;
-}
-@media (max-width: 750px) {
-  aside {
+@media (any-pointer: coarse) {
+  #tip {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    inset-inline: 0;
     text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    text-shadow: 0 1px 4px #000;
+    pointer-events: none;
+  }
+  .keyboard {
+    display: none;
+  }
+  .touch {
+    display: block;
+  }
+  footer {
+    justify-content: space-between;
+  }
+  #move.touch,
+  #jump.touch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  #move span {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: #40424d;
+    transform: translate(var(--x, 0), var(--y, 0));
+  }
+  #bounce:not([hidden]) ~ .touch {
+    display: none;
+  }
+  aside {
+    max-width: 46%;
+    font-weight: 600;
+  }
+  section {
+    bottom: calc(var(--bottom) + 92px);
+  }
+}
+@media (max-height: 640px) {
+  #tip {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (min-width: 480px) {
+  header {
+    top: max(6px, env(safe-area-inset-top));
+  }
+  body {
+    --bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .title {
+    display: none;
+  }
+  header nav {
+    flex: 1;
+    max-width: 440px;
+  }
+  nav button {
+    flex: auto;
+    padding-inline: 4px;
+  }
+  section {
+    bottom: var(--bottom);
+    max-width: min(360px, 58%);
+  }
+  aside {
+    display: none;
+  }
+  footer:has(#bounce:not([hidden])) aside {
+    display: block;
+    position: absolute;
+    bottom: 80px;
+    left: 0;
+    right: 0;
+    margin: auto;
+  }
+  #move.touch,
+  #jump.touch {
+    width: 64px;
+    height: 64px;
+  }
+  #move span {
+    width: 48px;
+    height: 48px;
+  }
+}
+@media (max-height: 520px) and (480px <= width <= 550px) {
+  nav button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  em,
+  .camera svg {
+    display: none;
+  }
+  select {
+    width: 76px;
+    padding: 0;
+    font-size: 14px;
+  }
+  #left,
+  #right {
+    font-size: 14px;
   }
 }
