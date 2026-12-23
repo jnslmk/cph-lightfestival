@@ -1,7 +1,8 @@
 import { Sounds } from "./audio";
 import { bedAt } from "./trampoline";
 import { Walker } from "./motion";
-import { diffuser } from "./strip";
+import { beam } from "./beam";
+import { Governor } from "./governor";
 import { lens } from "./lens";
 import "./style.css";
 import * as T from "three";
@@ -9,11 +10,30 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Pong, line } from "./game";
 import { site } from "./site";
 
-const renderer = new T.WebGLRenderer({ antialias: false });
-const render = lens(renderer);
+// The scene is multisampled in its own buffer. The canvas only shows it.
+const renderer = new T.WebGLRenderer({
+  antialias: false,
+  depth: false,
+  stencil: false,
+  powerPreference: "high-performance",
+});
+const gl = renderer.getContext();
+// Firefox reports the real name here, other browsers through the extension.
+const rendererName = [
+  gl.getParameter(gl.RENDERER),
+  gl.getParameter(
+    gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ??
+      gl.RENDERER,
+  ),
+].join(" ");
+const software = /swiftshader|llvmpipe|softpipe|basic render/i.test(
+  rendererName,
+);
+const view3d = lens(renderer);
+const governor = new Governor();
 document.body.append(renderer.domElement);
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(45, 1, 0.035, 350);
+  camera = new T.PerspectiveCamera(45, 1, 0.09, 420);
 scene.background = new T.Color(0x121628);
 scene.add(new T.HemisphereLight(0xc5d6ff, 0x776688, 0.85));
 const moon = new T.DirectionalLight(0xc4ddff, 0.65);
@@ -35,9 +55,27 @@ let dirty = true;
 const keys = new Set<string>();
 let view = 0,
   draft = false;
-function resize() {
+// On a GPU only the scene buffer follows the governor, and the canvas itself is
+// never reallocated while the visitor is moving. Software rendering spends most
+// of a coarse frame on the canvas, so there both shrink.
+let coarse = false;
+function fit() {
   dirty = true;
+  if (software)
+    renderer.setPixelRatio(coarse ? Math.min(1, 420 / innerWidth) : 1);
+  const scale = renderer.getPixelRatio();
+  view3d.resize(
+    Math.max(1, Math.round(innerWidth * scale)),
+    Math.max(1, Math.round(innerHeight * scale)),
+    // Extra samples cost a software rasterizer several times the frame.
+    software ? (coarse ? 0 : 2) : 4,
+    governor.scale,
+  );
+}
+function resize() {
+  if (!software) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
+  fit();
   camera.aspect = innerWidth / innerHeight;
   camera.fov =
     (360 / Math.PI) *
@@ -81,12 +119,13 @@ async function init() {
     await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + "trailer.glb")
   ).scene;
   scene.add(shell);
-  const { history, proposal, update, updateBeds, duo } = site(
+  const { history, proposal, update, updateBeds, noise } = site(
     scene,
     shell,
     line,
+    renderer,
   );
-  const strip = diffuser(duo);
+  const live = beam(noise, view3d.depth, view3d.area, camera);
   const output = el("output"),
     play = el("#play"),
     bounce = el("#bounce"),
@@ -101,7 +140,6 @@ async function init() {
     if (!draft || document.hidden) return;
     time += dt;
     game.tick(Math.floor(time), edge, held || keys.has("KeyF"));
-    strip.draw(game.frame);
     const idle = game.phase === "idle";
     const caption = idle
       ? "Hold F to play"
@@ -117,6 +155,11 @@ async function init() {
     output.dataset.head = String(game.head);
     output.dataset.returns = String(game.good + game.perfect);
   }
+  function show(value: boolean) {
+    history.visible = !value;
+    proposal.visible = value;
+    update(value, 0);
+  }
   function switchMode(value: boolean) {
     advance();
     held = false;
@@ -124,13 +167,55 @@ async function init() {
     draft = value;
     if (draft) sounds.unlock();
     else sounds.pause();
-    history.visible = !draft;
-    proposal.visible = draft;
+    show(draft);
     el("section").hidden = !draft;
     el("#study").setAttribute("aria-pressed", String(!draft));
     el("#draft").setAttribute("aria-pressed", String(draft));
   }
+  sounds.prepare();
+  // Build every shader of both studies and upload their textures behind the
+  // loading note, so the first switch or turn of the head does not stall.
+  for (const value of [true, false]) {
+    show(value);
+    await view3d.warm(scene, camera);
+  }
+  scene.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return;
+    const m = o.material as T.MeshBasicMaterial & Partial<T.ShaderMaterial>;
+    if (m.map) renderer.initTexture(m.map);
+    for (const { value } of Object.values(m.uniforms ?? {}))
+      if (value instanceof T.Texture && !value.isRenderTargetTexture)
+        renderer.initTexture(value);
+  });
+  await renderer.compileAsync(live.scene, camera);
+  view3d.resize(64, 40, 0);
+  for (const value of [true, false]) {
+    show(value);
+    view3d.capture(scene, camera, value);
+  }
+  view3d.reprint();
   switchMode(false);
+  fit();
+  if (!software) {
+    // Reading a pixel back waits for the frame. An idle GPU needs a moment to
+    // raise its clocks, so keep going a little and take the best frame.
+    const pixel = new Uint8Array(4);
+    let cost = Infinity;
+    const started = performance.now();
+    for (
+      let i = 0;
+      i < 6 || (i < 24 && performance.now() - started < 350);
+      i++
+    ) {
+      const from = performance.now();
+      view3d.capture(scene, camera, draft);
+      view3d.present();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      if (i > 1) cost = Math.min(cost, performance.now() - from);
+    }
+    governor.start(cost);
+    fit();
+  }
   el("#study").onclick = () => switchMode(false);
   el("#draft").onclick = () => switchMode(true);
   function start() {
@@ -214,31 +299,40 @@ async function init() {
     else if (draft) sounds.unlock();
   };
   el("p").remove();
-  const gl = renderer.getContext();
-  const info = gl.getExtension("WEBGL_debug_renderer_info");
-  let slow = Boolean(
-    info &&
-    /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)),
-  );
-  let stalls = 0,
-    previous = performance.now();
+  let rendered = 0,
+    streak = false,
+    pose = "";
   renderer.setAnimationLoop(() => {
-    const now = performance.now(),
-      dt = Math.max(0, (now - previous) / 1000);
-    previous = now;
-    if (document.hidden) return;
+    const now = performance.now();
+    if (document.hidden) {
+      streak = false;
+      governor.pause();
+      return;
+    }
     advance(now);
-    if (!draft && dt > 0.09 && ++stalls >= 4) slow = true;
     move(now);
     const active = now < activeUntil || now < lookingUntil;
-    const ratio = slow && active ? Math.min(1, 420 / innerWidth) : 1;
-    if (renderer.getPixelRatio() !== ratio) {
-      renderer.setPixelRatio(ratio);
-      dirty = true;
+    // Software rasterizers move at a coarse size and develop stills in full.
+    if (software && coarse !== active) {
+      coarse = active;
+      fit();
     }
-    // Retain still views on software rasterizers. Otherwise the water alone
-    // can queue seconds of WebGL work in front of the next input.
-    if (!dirty && (draft || slow)) return;
+    const changed = live.load(game.frame);
+    // A still view keeps its picture. On a GPU the water refreshes at a third of
+    // the display rate, which leaves the fans off while nobody moves.
+    const ripple = !software && now - rendered > 48;
+    const still = !dirty && !active;
+    if (still && !ripple) {
+      streak = false;
+      if (draft && changed) develop(true);
+      return;
+    }
+    // Only back-to-back frames measure what the scene costs.
+    if (streak && !still && !software) {
+      if (governor.sample(now - rendered)) fit();
+    } else governor.pause();
+    streak = !still;
+    rendered = now;
     dirty = false;
     update(draft, now / 1000);
     updateBeds(walker.beds);
@@ -250,14 +344,19 @@ async function init() {
         : bounceHint;
       if (bounce.textContent !== hint) bounce.textContent = hint;
     }
-    render(scene, camera, ratio < 1);
-    strip.project(camera, draft);
-    strip.draw(game.frame);
-    canvas.dataset.pose = JSON.stringify([
+    view3d.capture(scene, camera, draft);
+    develop();
+    const next = JSON.stringify([
       ...camera.position.toArray(),
       ...camera.quaternion.toArray(),
     ]);
+    if (next !== pose) canvas.dataset.pose = pose = next;
   });
+  function develop(resting = false) {
+    if (resting) view3d.reprint();
+    else view3d.present();
+    if (draft && camera.position.z > 1.28) renderer.render(live.scene, camera);
+  }
 }
 init().catch((err) => {
   el("p").textContent = "Scene unavailable. Reload to retry.";

@@ -36,7 +36,7 @@ try {
   await p.waitForSelector("canvas[data-pose]");
   await p.keyboard.press("2");
   await p.keyboard.press("m");
-  await p.waitForSelector("#diffuser:visible");
+  await p.waitForSelector('#draft[aria-pressed="true"]');
   const shot = (n) => p.screenshot({ path: root + "/" + n + ".png" });
   const phase = (s) =>
     p.waitForFunction(
@@ -66,13 +66,26 @@ try {
   };
   await hit("j", 61, 1);
   await hit("f", 11, 2);
-  await shot("return");
+  const picture = await shot("return");
   await phase("point_flash");
   await shot("point");
   await phase("score");
   await shot("score");
   await phase("applause");
   await phase("idle");
+  // The harbour must stay behind the live line while only the line is redrawn.
+  const wall = await p.evaluate(async (png) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + png;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const g = canvas.getContext("2d");
+    g.drawImage(image, 0, 0);
+    return [...g.getImageData(600, 320, 1, 1).data];
+  }, picture.toString("base64"));
+  assert.ok(wall[0] > 15 && wall[1] > 15 && wall[2] > 15, wall.join());
   const notes = await p.evaluate(() => window.notes);
   console.log("Web Audio", notes);
   assert.ok(
