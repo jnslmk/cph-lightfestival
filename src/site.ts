@@ -14,6 +14,9 @@ import { stands } from "./stand";
 import { visitor } from "./visitor";
 import * as T from "three";
 
+export const modes = ["pong", "knocked", "study"] as const;
+export type Mode = (typeof modes)[number];
+
 function panel(
   parent: T.Group,
   x: number,
@@ -41,8 +44,9 @@ export function site(
   renderer: T.WebGLRenderer,
 ) {
   const history = new T.Group(),
-    proposal = new T.Group();
-  scene.add(history, proposal);
+    proposal = new T.Group(),
+    sculpture = frame();
+  scene.add(history, proposal, sculpture);
   const person = visitor();
   const duo = festivalDuo();
   const fill = new T.PointLight(0xffdfc4, 5.15, 4.3);
@@ -68,10 +72,12 @@ export function site(
     at: a.map((v, i) => (v + b[i]) / 2) as Light["at"],
     color: new T.Color(1, 0.7, 0.45).multiplyScalar(0.05),
   }));
-  const studies = [
-    bake.lighting([...tubes, ...streetLamps()]),
-    bake.lighting([...fills, ...outline, ...streetLamps()]),
-  ];
+  const street = streetLamps();
+  const studies = {
+    study: bake.lighting([...tubes, ...street]),
+    pong: bake.lighting([...fills, ...street]),
+    knocked: bake.lighting([...fills, ...outline, ...street]),
+  };
   const { walls, lamps, mode, front } = facade(bake, tubes, fills);
   bake.dispose();
   scene.add(walls);
@@ -121,27 +127,28 @@ export function site(
     0.006,
     new T.MeshBasicMaterial({ color: 0x606574 }),
   );
-  proposal.add(stands(), frame());
+  proposal.add(stands());
   scene.traverse((o) => {
     if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial)
       receive(o.material);
   });
   const home = [duo.position.x, fill.position.x];
-  function update(draft: boolean, seconds: number) {
+  function update(installation: Mode, seconds: number) {
+    history.visible = installation === "study";
+    proposal.visible = !history.visible;
+    sculpture.visible = installation === "knocked";
     // The festival pair steps aside, out of the right-hand player's view.
-    duo.position.x = home[0] + (draft ? duoShift : 0);
-    fill.position.x = home[1] + (draft ? duoShift : 0);
-    const study = studies[Number(draft)];
+    duo.position.x = home[0] + (proposal.visible ? duoShift : 0);
+    fill.position.x = home[1] + (proposal.visible ? duoShift : 0);
+    const study = studies[installation];
     u.ground.value = study.ground;
     lightUniforms.bakedLight.value = study.volume;
     lightUniforms.bakedHeading.value = study.heading;
-    u.mode.value = mode.value = Number(draft);
+    u.mode.value = mode.value = Number(proposal.visible);
     u.clock.value = seconds;
   }
   return {
-    history,
     duo,
-    proposal,
     updateBeds: u.updateBeds,
     update,
     noise: u.noiseMap.value,

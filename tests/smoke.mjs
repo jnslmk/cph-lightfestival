@@ -29,25 +29,49 @@ try {
     await p.waitForTimeout(450);
     await p.screenshot({ path: root + "/" + n + ".png" });
   };
-  // The page opens on the proposal, with a demo match behind both stands.
+  // The page opens on Pong, with a demo match behind both stands.
   const pressed = (id) => p.locator(id).getAttribute("aria-pressed");
-  assert.equal(await pressed("#draft"), "true");
+  assert.deepEqual(
+    await p
+      .locator("header nav button")
+      .allTextContents()
+      .then((items) => items.map((item) => item.trim().replace(/\s+/g, " "))),
+    ["3D Pong", "Knocked", "Sparks Will Fly 2025"],
+  );
+  assert.equal(await pressed("#pong"), "true");
   assert.equal(await pressed('[data-view="0"]'), "true");
   await p.waitForSelector("text=Demo · hold F to join");
   await shot("first");
   await p.keyboard.press("2");
   await shot("player");
+  const player = await pose();
   await p.keyboard.press("m");
+  assert.equal(await pressed("#knocked"), "true");
+  assert.equal(await p.locator("section").isVisible(), true);
+  await p.keyboard.press("Enter");
+  await p.waitForSelector("text=Restart");
+  await p.waitForFunction(
+    () => Number(document.querySelector("output").dataset.head) > 20,
+  );
+  await shot("knocked");
+  assert.equal(await pose(), player);
+  await p.keyboard.press("m");
+  assert.equal(await pressed("#study"), "true");
+  assert.equal(await p.locator("section").isHidden(), true);
+  const head = await p.locator("output").getAttribute("data-head");
   for (const [i, n] of ["01", "07", "11"].entries()) {
     await p.keyboard.press(String(i + 3));
     await shot(n);
   }
+  assert.equal(await p.locator("output").getAttribute("data-head"), head);
   await p.keyboard.press("4");
   await p.waitForFunction(
     () => JSON.parse(document.querySelector("canvas").dataset.pose)[2] === 10,
   );
   const start = await pose();
   await p.keyboard.press("m");
+  assert.equal(await pressed("#pong"), "true");
+  assert.equal(await p.locator("section").isVisible(), true);
   await shot("pong");
   assert.equal(await pose(), start);
   await p.keyboard.press("Space");
@@ -60,7 +84,7 @@ try {
   );
   await p.keyboard.press("Enter");
   await p.waitForSelector("text=Restart");
-  await p.keyboard.press("m");
+  await p.locator("#study").click();
   await p.keyboard.down("Shift");
   await p.keyboard.down("w");
   await p.waitForFunction(

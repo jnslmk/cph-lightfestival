@@ -38,6 +38,7 @@ export function beam(noise: T.Texture, shared: Occlusion, floor: T.Texture) {
     width: { value: line.width },
     mount: { value: line.height },
     floorLight: { value: floor },
+    outlineEnabled: { value: 0 },
     ...shared,
   };
   const material = (fragmentShader: string, light = "") =>
@@ -53,7 +54,7 @@ export function beam(noise: T.Texture, shared: Occlusion, floor: T.Texture) {
  void main(){p=(modelMatrix*vec4(position,1.)).xyz;sum=vec3(0.);${light}
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader:
-        `varying vec3 p,sum;uniform sampler2D frame,noise,floorLight;uniform float span,width,mount;
+        `varying vec3 p,sum;uniform sampler2D frame,noise,floorLight;uniform float span,width,mount,outlineEnabled;
 ${occlusion}
  vec3 lit(float x,float lod){float u=x/span+.5;
  vec3 c=pow(textureLod(frame,vec2(u,.5),lod).rgb,vec3(.65));
@@ -90,7 +91,7 @@ ${occlusion}
  float edge=smoothstep(0.,2.,${(ground.w / 2).toFixed(1)}-abs(p.x))*smoothstep(0.,2.5,${(ground.z + ground.d).toFixed(2)}-p.z);
  vec2 at=vec2(p.x/${ground.w.toFixed(1)}+.5,(p.z-${ground.z.toFixed(2)})/${ground.d.toFixed(1)});
  vec3 light=texture2D(floorLight,at).rgb;light*=light*${ground.scale.toFixed(2)};
- gl_FragColor=vec4((sum*.62+light)*grit*path*edge*seen(),1.);}`,
+ gl_FragColor=vec4((sum*.62+light*outlineEnabled)*grit*path*edge*seen(),1.);}`,
       `
  for(int i=0;i<10;i++){
  float x=(float(i)+.5)/10.*span-.5*span;
@@ -104,6 +105,7 @@ ${occlusion}
   return {
     strip,
     spill,
+    outlineEnabled: uniforms.outlineEnabled,
     // Returns whether anything changed since the previous frame.
     load(pixels: Uint8Array) {
       let changed = false;

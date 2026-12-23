@@ -8,7 +8,7 @@ import "./style.css";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Pong } from "./game";
-import { site } from "./site";
+import { modes, site, type Mode } from "./site";
 import { Sweep } from "./sweep";
 import { tubes } from "./tubes";
 import { wash } from "./wash";
@@ -60,8 +60,8 @@ const sweep = new Sweep(calm);
 let lookingUntil = 0;
 let dirty = true;
 const keys = new Set<string>();
-let view = 0,
-  draft = true;
+let view = 0;
+let mode: Mode = "pong";
 // On a GPU only the scene buffer follows the governor, and the canvas itself is
 // never reallocated while the visitor is moving. Software rendering spends most
 // of a coarse frame on the canvas, so there both shrink.
@@ -126,11 +126,7 @@ async function init() {
     await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + "trailer.glb")
   ).scene;
   scene.add(shell);
-  const { history, proposal, update, updateBeds, noise, paint } = site(
-    scene,
-    shell,
-    renderer,
-  );
+  const { update, updateBeds, noise, paint } = site(scene, shell, renderer);
   // The moving light. Its layers share one test against the scene depth.
   const shared: Occlusion = {
     depth: { value: view3d.depth },
@@ -149,6 +145,7 @@ async function init() {
     play = el("#play"),
     bounce = el("#bounce"),
     bounceHint = bounce.textContent!;
+  const modeButtons = modes.map((value) => el("#" + value));
   let time = 0,
     last = performance.now(),
     held = false;
@@ -156,7 +153,7 @@ async function init() {
   function advance(now = performance.now(), edge?: number) {
     const dt = Math.max(0, now - last);
     last = Math.max(last, now);
-    if (!draft || document.hidden) return;
+    if (mode === "study" || document.hidden) return;
     time += dt;
     game.tick(Math.floor(time), edge, held || keys.has("KeyF"));
     const idle = game.phase === "idle";
@@ -174,28 +171,27 @@ async function init() {
     output.dataset.head = String(game.head);
     output.dataset.returns = String(game.good + game.perfect);
   }
-  function show(value: boolean) {
-    history.visible = !value;
-    proposal.visible = value;
-    update(value, 0);
-  }
-  function switchMode(value: boolean) {
+  function switchMode(value: Mode) {
+    if (value === mode) return;
     advance();
-    held = false;
+    if (value === "study") {
+      held = false;
+      sounds.pause();
+    } else if (mode === "study") sounds.unlock();
     dirty = true;
-    draft = value;
-    if (draft) sounds.unlock();
-    else sounds.pause();
-    show(draft);
-    el("section").hidden = !draft;
-    el("#study").setAttribute("aria-pressed", String(!draft));
-    el("#draft").setAttribute("aria-pressed", String(draft));
+    mode = value;
+    outline.group.visible = mode === "knocked";
+    live.outlineEnabled.value = Number(outline.group.visible);
+    el("section").hidden = mode === "study";
+    modeButtons.forEach((button, i) => {
+      button.setAttribute("aria-pressed", String(modes[i] === mode));
+    });
   }
   sounds.prepare();
-  // Build every shader of both studies and upload their textures behind the
+  // Build the shaders for each installation and upload their textures behind the
   // loading note, so the first switch or turn of the head does not stall.
-  for (const value of [true, false]) {
-    show(value);
+  for (const value of modes) {
+    update(value, 0);
     await view3d.warm(scene, camera);
   }
   scene.traverse((o) => {
@@ -209,16 +205,16 @@ async function init() {
   await renderer.compileAsync(overlay, camera);
   await renderer.compileAsync(ball, camera);
   view3d.resize(64, 40, 0);
-  for (const value of [false, true]) {
-    show(value);
-    view3d.capture(scene, camera, value);
+  for (const value of [...modes].reverse()) {
+    update(value, 0);
+    view3d.capture(scene, camera, value !== "study");
   }
   // Shaders differ between a buffer and the canvas, so draw each where it belongs.
   renderer.getDrawingBufferSize(shared.canvas.value);
   outline.scatter(renderer, camera);
   if (software) view3d.reprint(() => renderer.render(overlay, camera));
   else view3d.reprint();
-  show(true);
+  outline.group.visible = false;
   fit();
   if (!software) {
     // Reading a pixel back waits for the frame. An idle GPU needs a moment to
@@ -232,7 +228,7 @@ async function init() {
       i++
     ) {
       const from = performance.now();
-      view3d.capture(scene, camera, draft);
+      view3d.capture(scene, camera, true);
       view3d.present();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       if (i > 1) cost = Math.min(cost, performance.now() - from);
@@ -240,9 +236,11 @@ async function init() {
     governor.start(cost);
     fit();
   }
-  el("#study").onclick = () => switchMode(false);
-  el("#draft").onclick = () => switchMode(true);
+  modeButtons.forEach((button, i) => {
+    button.onclick = () => switchMode(modes[i]);
+  });
   function start() {
+    if (mode === "study") return;
     sounds.unlock();
     advance();
     game.start(Math.floor(time));
@@ -272,7 +270,13 @@ async function init() {
       walker.moving ||
       ["KeyW", "KeyS", "KeyA", "KeyD"].some((k) => keys.has(k))
     ) {
-      walker.move(camera.position, camera.rotation.y, keys, draft, dt);
+      walker.move(
+        camera.position,
+        camera.rotation.y,
+        keys,
+        mode !== "study",
+        dt,
+      );
       dirty = true;
       activeUntil = now + 180;
     }
@@ -292,7 +296,7 @@ async function init() {
       return;
     // Judge the landing at input time, even between slow WebGL frames.
     move(performance.now());
-    if (draft) sounds.unlock();
+    if (mode !== "study") sounds.unlock();
     keys.add(e.code);
     if (e.code === "Space") {
       e.preventDefault();
@@ -300,12 +304,13 @@ async function init() {
     }
     if (e.code === "KeyR") bookmark(0);
     if (/^Digit[1-5]$/.test(e.code)) bookmark(Number(e.code.slice(-1)) - 1);
-    if (e.code === "KeyM") switchMode(!draft);
-    if (draft && e.code === "Enter") {
+    if (e.code === "KeyM")
+      switchMode(modes[(modes.indexOf(mode) + 1) % modes.length]);
+    if (mode !== "study" && e.code === "Enter") {
       e.preventDefault();
       start();
     }
-    if (draft && ["KeyF", "KeyJ"].includes(e.code))
+    if (mode !== "study" && ["KeyF", "KeyJ"].includes(e.code))
       advance(performance.now(), Number(e.code === "KeyJ"));
   };
   onkeyup = (e) => {
@@ -320,10 +325,10 @@ async function init() {
   document.onvisibilitychange = () => {
     movedAt = last = performance.now();
     if (document.hidden) sounds.pause();
-    else if (draft) sounds.unlock();
+    else if (mode !== "study") sounds.unlock();
   };
   // Browsers hold sound back until the first gesture.
-  addEventListener("pointerdown", () => draft && sounds.unlock());
+  addEventListener("pointerdown", () => mode !== "study" && sounds.unlock());
   el("p").remove();
   // Open on a match that plays itself, so the first thing to see is the game.
   // With reduced motion the line waits for a player.
@@ -348,17 +353,16 @@ async function init() {
       coarse = active;
       fit();
     }
-    let changed = live.load(game.frame),
-      moved = false;
-    // The idle drift is slow. Half the frames carry it and spare the battery.
-    // Without a GPU the outline gives way to the ball.
+    let changed = mode !== "study" && live.load(game.frame);
+    // Software rasterizers refresh the spill less often than the ball.
     const beat = software ? 300 : game.phase === "idle" ? 30 : 14;
-    if (draft && now - flowed > beat) {
+    const refresh = now - flowed > beat;
+    if (refresh) {
       flowed = now;
-      if (sweep.tick(time, game)) {
+      if (mode === "knocked" && sweep.tick(time, game)) {
         glow.load(sweep.frame);
         outline.load(sweep.frame);
-        changed = moved = true;
+        changed = true;
       }
     }
     // A still view keeps its picture. On a GPU the water refreshes at a third of
@@ -367,7 +371,7 @@ async function init() {
     const still = !dirty && !active;
     if (still && !ripple) {
       streak = false;
-      if (draft && changed) develop(true, moved);
+      if (changed) develop(true, refresh);
       return;
     }
     // Only back-to-back frames measure what the scene costs.
@@ -377,7 +381,7 @@ async function init() {
     streak = !still;
     rendered = now;
     dirty = false;
-    update(draft, now / 1000);
+    update(mode, now / 1000);
     updateBeds(walker.beds);
     const hideHint = bedAt(camera.position.x, camera.position.z) < 0;
     if (bounce.hidden !== hideHint) bounce.hidden = hideHint;
@@ -387,7 +391,7 @@ async function init() {
         : bounceHint;
       if (bounce.textContent !== hint) bounce.textContent = hint;
     }
-    view3d.capture(scene, camera, draft);
+    view3d.capture(scene, camera, mode !== "study");
     develop();
     const next = JSON.stringify([
       ...camera.position.toArray(),
@@ -395,14 +399,14 @@ async function init() {
     ]);
     if (next !== pose) canvas.dataset.pose = pose = next;
   });
-  function develop(resting = false, moved = true) {
+  function develop(resting = false, refresh = true) {
     renderer.getDrawingBufferSize(shared.canvas.value);
-    if (draft && moved) outline.scatter(renderer, camera);
+    if (mode === "knocked" && refresh) outline.scatter(renderer, camera);
     const layer = () => renderer.render(overlay, camera);
     if (!resting) view3d.present();
-    else if (software) view3d.reprint(layer, moved);
+    else if (software) view3d.reprint(layer, refresh);
     else view3d.reprint();
-    if (!draft) return;
+    if (mode === "study") return;
     if (!resting || !software) layer();
     renderer.render(ball, camera);
   }
