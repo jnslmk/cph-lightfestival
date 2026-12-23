@@ -30,7 +30,6 @@ const game = new Pong((cue, volume) => sounds.play(cue, volume));
 const walker = new Walker(
   matchMedia("(prefers-reduced-motion: reduce)").matches,
 );
-const strip = diffuser();
 let lookingUntil = 0;
 let dirty = true;
 const keys = new Set<string>();
@@ -82,7 +81,12 @@ async function init() {
     await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + "trailer.glb")
   ).scene;
   scene.add(shell);
-  const { history, proposal, update, updateBeds } = site(scene, shell, line);
+  const { history, proposal, update, updateBeds, duo } = site(
+    scene,
+    shell,
+    line,
+  );
+  const strip = diffuser(duo);
   const output = el("output"),
     play = el("#play"),
     bounce = el("#bounce"),

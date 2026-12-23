@@ -98,6 +98,11 @@ export class Walker {
         Math.abs(x) > 19 ||
         z < -6.68 ||
         z > 16 ||
+        // Both models lean in from their feet. Keep the camera clear at eye height.
+        Math.hypot(x - 3.05, z - 3.4) < 0.41 ||
+        // The elbow and cup project beyond the left shoulder.
+        Math.hypot(x - 2.67, z - 3.7) < 0.24 ||
+        Math.hypot(x - 3.72, z - 2.98) < 0.41 ||
         (!draft &&
           Math.hypot(x + 2.39, z - 2.13) <
             Math.min(0.46, Math.hypot(p.x + 2.39, p.z - 2.13))) ||
