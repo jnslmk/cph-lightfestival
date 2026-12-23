@@ -64,11 +64,11 @@ With the production preview running, use `npx playwright install chromium`, `npm
 
 On the shared AMD Ryzen 7 5825U host, headless Chromium used ANGLE Vulkan SwiftShader. The production subpath transferred 2,719,843 bytes including sound, within the 25 MB budget. Results at a 1920 × 1080 viewport were as follows.
 
-| Workload | Result | Method |
-| --- | ---: | --- |
-| Stationary Pong | 58.1 FPS | 90 browser intervals, 16.7 ms median and 16.8 ms p95, 42 distinct head positions |
-| Walking | 10.6 FPS | 10 intervals after warmup, 420-pixel-wide drawing buffer |
-| Forced full-detail harbour | 0.45 FPS | Five fresh frames, median 2,187 ms, with a synchronized pixel readback |
+| Workload                   |   Result | Method                                                                           |
+| -------------------------- | -------: | -------------------------------------------------------------------------------- |
+| Stationary Pong            | 58.1 FPS | 90 browser intervals, 16.7 ms median and 16.8 ms p95, 42 distinct head positions |
+| Walking                    | 10.6 FPS | 10 intervals after warmup, 420-pixel-wide drawing buffer                         |
+| Forced full-detail harbour | 0.45 FPS | Five fresh frames, median 2,187 ms, with a synchronized pixel readback           |
 
 On slow devices the renderer skips the lens pass during motion and restores full detail at rest. The still background is cached in Pong and on slow devices, so water in those views updates when the camera moves. The independently projected emitter and its local glow continue to animate. Ground colour in Pong comes from the fixed beam lights. The earlier harbour sample of 0.56 FPS used browser intervals without a synchronized readback. The 3D walkthrough misses the 30 FPS target on software rendering. No accelerated festival PC result is available.
 

@@ -15,6 +15,8 @@
     "dev": "vite",
     "preview": "vite preview",
     "lint": "eslint src",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "node --test tests/game.mjs tests/motion.mjs",
     "smoke": "node tests/smoke.mjs",
     "play": "node tests/play.mjs"
