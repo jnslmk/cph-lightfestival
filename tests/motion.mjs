@@ -72,6 +72,20 @@ test("walk all four sides in either lighting mode", () => {
     }
   }
 });
+test("the crate, table and door step stop the visitor but leave a way round", () => {
+  for (const [x, z, key, inside] of [
+    [-6.7, -5, "KeyS", (p) => p.z > -1.75],
+    [-8.3, -5, "KeyS", (p) => p.z > -3.8],
+    [-6.2, 0, "KeyD", (p) => p.x > -5.75],
+  ]) {
+    const { p, step } = setup(x, z);
+    step(3, key, "ShiftLeft");
+    assert.ok(!inside(p), p.toArray().join(", "));
+  }
+  const { p, step } = setup(-6.05, -5);
+  step(3, "KeyS");
+  assert.ok(p.z > 3);
+});
 test("a diagonal sprint into the trailer corner can reverse out", () => {
   const walker = new Walker();
   const p = new Vector3(11.02, 1.57, 8.755);

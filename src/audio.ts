@@ -9,9 +9,17 @@ export class Sounds {
   private context?: AudioContext;
   private samples = new Map<Cue, Promise<AudioBuffer>>();
   private generation = 0;
+  // Opening the audio engine can block for a tenth of a second. Do it while the
+  // page loads. It stays silent and suspended until a gesture unlocks it.
+  prepare() {
+    if (!window.AudioContext || this.context) return;
+    this.context = new AudioContext();
+    void this.context.suspend();
+  }
   unlock() {
-    if (!window.AudioContext) return;
-    const context = (this.context ??= new AudioContext());
+    this.prepare();
+    const context = this.context;
+    if (!context) return;
     void context.resume();
     if (this.samples.size) return;
     for (const [name, url] of Object.entries({

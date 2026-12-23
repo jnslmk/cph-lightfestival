@@ -17,7 +17,7 @@
     "lint": "eslint src",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test tests/game.mjs tests/motion.mjs",
+    "test": "node --test tests/game.mjs tests/motion.mjs tests/seats.mjs tests/governor.mjs",
     "smoke": "node tests/smoke.mjs",
     "play": "node tests/play.mjs"
   }

@@ -80,6 +80,9 @@ export function waterfront(city: T.Group, rand: () => number) {
   const wall = new T.MeshBasicMaterial({ map: shore });
   const slate = new T.MeshBasicMaterial({ color: 0x101622 });
   const sill = new T.MeshBasicMaterial({ color: 0x26242a });
+  const bank = new T.Mesh(new T.BoxGeometry(352, 1.3, 1), sill);
+  bank.position.set(0, -0.6, -83.4);
+  city.add(bank);
   for (let i = 0; i < 16; i++) {
     const x = (i - 7.5) * 22,
       h = [9, 8, 11, 12, 10, 12.4, 12.9, 9, 12][i % 9],

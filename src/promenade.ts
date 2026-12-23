@@ -1,24 +1,33 @@
 import * as T from "three";
 import { batch, texture } from "./quay";
+import { benches, parts } from "./seats";
+import { board, timber } from "./timber";
 import { halfLength, halfWidth, rowZ, wells } from "./trampoline";
 
+function seating(parent: T.Group) {
+  let seed = 7321;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const wood = timber();
+  const core = new T.MeshStandardMaterial({ color: 0x17110d, roughness: 1 });
+  for (const bench of benches) {
+    const group = new T.Group();
+    group.position.set(bench.x, 0, bench.z);
+    group.rotation.y = bench.yaw;
+    for (const part of parts(bench)) {
+      const mesh =
+        part.kind === "core"
+          ? new T.Mesh(new T.BoxGeometry(...part.size), core)
+          : new T.Mesh(board(part, rand), wood);
+      mesh.position.set(...part.at);
+      group.add(mesh);
+    }
+    parent.add(group);
+  }
+}
 export function promenade(scene: T.Scene, historical: T.Group) {
   const furniture = new T.Group();
   const iron = new T.MeshStandardMaterial({ color: 0x282028, roughness: 0.7 });
-  const grain = texture(256, 128, (g) => {
-    g.fillStyle = "#89532a";
-    g.fillRect(0, 0, 256, 128);
-    for (let i = 0; i < 130; i++) {
-      g.fillStyle = i % 4 ? "#28140e32" : "#e6bb7536";
-      g.fillRect((i * 71) % 137, (i * 59) % 128, 35 + (i % 85), 0.5 + (i % 2));
-    }
-  });
-  const oak = new T.MeshStandardMaterial({
-    map: grain,
-    roughness: 0.71,
-    bumpMap: grain,
-    bumpScale: 0.001,
-  });
+  const buoy = new T.MeshStandardMaterial({ color: 0x8a4a22, roughness: 0.6 });
   const rim = new T.MeshStandardMaterial({
     color: 0x685756,
     roughness: 0.42,
@@ -81,16 +90,7 @@ export function promenade(scene: T.Scene, historical: T.Group) {
         bar(x + i * 0.84, 0.02, rowZ + j * 0.92, 0.028, 0.009, 0.028, iron);
     }
   }
-  for (let i = 0; i < 5; i++) {
-    const x = -7.04 - i * 0.91;
-    for (let j = 0; j < 7; j++)
-      bar(x, 0.28, 3.35 + j * 0.42, 0.48, 0.42, 0.392, oak);
-    bar(x, 0.09, 4.61, 0.48, 0.18, 2.8, iron);
-  }
-  for (let i = 0; i < 4; i++) {
-    const x = -8 - i * 0.92;
-    for (const y of [0.23, 0.37, 0.51]) bar(x, y, 0.51, 1.22, 0.12, 0.8, oak);
-  }
+  seating(furniture);
   // Harbour ferry and moorings beyond the quay.
   const hull = new T.MeshBasicMaterial({ color: 0x5b3931 });
   const cabin = new T.MeshBasicMaterial({ color: 0x7d7771 });
@@ -123,7 +123,7 @@ export function promenade(scene: T.Scene, historical: T.Group) {
   }
   bar(-13, 1, 1, 0.1, 0.08, 6.2, iron);
   bar(-13, 0.42, 1, 0.1, 0.05, 6.2, iron);
-  const ring = new T.Mesh(new T.TorusGeometry(0.38, 0.095, 9, 32), oak);
+  const ring = new T.Mesh(new T.TorusGeometry(0.38, 0.095, 14, 48), buoy);
   ring.rotation.y = Math.PI / 2;
   ring.position.set(-12.78, 1, 1.86);
   furniture.add(ring);

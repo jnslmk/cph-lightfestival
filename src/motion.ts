@@ -110,6 +110,10 @@ export class Walker {
         (x > -12 && x < -6.5 && z > 2.67 && z < 6.8) ||
         (Math.abs(x + 13) < 0.4 && z > -4.18 && z < 4.2) ||
         (Math.abs(x) < 5.43 && Math.abs(z) < 1.76) ||
+        // The door step, covered crate and beer table from src/props.ts.
+        (x > -5.75 && x < 0 && Math.abs(z) < 0.65) ||
+        (Math.abs(x + 7.15) < 0.85 && z < 0 && z > -1.75) ||
+        (Math.abs(x + 8.3) < 1.35 && Math.abs(z + 2.8) < 1.05) ||
         (x > -0.28 && x < 1.92 && z < 0 && z > -3)
       );
     }
