@@ -24,6 +24,17 @@ the trailer length. The 5.0 m working estimate describes the Fusion strip.
 The fixture layout and available mounting span for Copenhagen are still to
 be confirmed.
 
+## Copenhagen line and tubes
+
+The proposal uses WS2811 FCOB strip with **100 mm control groups**, the
+630 LED/m board below. The same 70 game pixels then cover **7.0 m** without
+any change to the game.
+
+The outline takes 85 of the 87 reused tubes. Each is 0.62 m long and carries
+six groups, or 510 addresses in all. WS2811 needs about 30 µs per address at
+800 kHz, so all of them on one data line take 15 ms per frame. Split them over
+at least two outputs, apart from the game line.
+
 ## Appearance of the proposal
 
 [BTF-Lighting’s WS2811 RGB FCOB specifications](https://www.btf-lighting.com/products/fcob-ws2811-rgb-addressable-led-strip-630-720leds)

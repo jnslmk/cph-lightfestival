@@ -9,21 +9,26 @@
     <header>
       <div><strong>GNIST</strong><small>HAVNEGADE 35 / COPENHAGEN</small></div>
       <nav>
-        <button id="study" aria-pressed="true">
-          Sparks Will Fly <em>2025</em></button
-        ><button id="draft">1D Pong <em>Draft</em></button>
+        <button id="draft" aria-pressed="true">1D Pong <em>Draft</em></button
+        ><button id="study" aria-pressed="false">
+          Sparks Will Fly <em>2025</em>
+        </button>
       </nav>
     </header>
-    <section hidden>
-      <button id="left" aria-label="Left beam F">F</button
-      ><button id="play">Start</button
-      ><button id="right" aria-label="Right beam J">J</button><output></output>
+    <section>
+      <button id="left" aria-label="Left beam F">F</button>
+      <div>
+        <output></output>
+        <button id="play">Start</button>
+      </div>
+      <button id="right" aria-label="Right beam J">J</button>
     </section>
     <footer>
       <nav>
-        <button data-view="0">01 <span>Harbour</span></button
-        ><button data-view="1">07 <span>Broadside</span></button
-        ><button data-view="2">11 <span>Entrance</span></button>
+        <button data-view="0">Game</button><button data-view="1">Player</button
+        ><button data-view="2"><i>01</i> Harbour</button
+        ><button data-view="3"><i>07</i> Broadside</button
+        ><button data-view="4"><i>11</i> Entrance</button>
       </nav>
       <aside>
         <div id="bounce" hidden>Tap Space as you land to bounce higher</div>

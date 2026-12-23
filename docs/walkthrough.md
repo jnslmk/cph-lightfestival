@@ -7,13 +7,33 @@ Visit [the local build](http://localhost:4173/cph-lightfestival/). The runtime i
 
 - Click the scene for mouse look. Escape releases the cursor. Walk with WASD, hold Shift to sprint and press Space to jump. Releasing movement keys slows the player to a stop. R restores the harbour camera. The exterior loop passes between the stairs and quay. The body, stairs, water and limits of the study have collision boundaries.
 - From 07 Broadside, walk forward and slightly right onto the second trampoline. Look down to see the bed flex. Space starts a normal jump. Tap it again when the hint says “Tap Space now” to build height, up to about 3.9 m above the pavement. The timing window opens 0.28 seconds before landing and lasts until the bed reaches its lowest point. A foot overlapping the edge counts, even if you steer off during compression. Holding Space or skipping the tap lets the bounces die away. Steer with WASD to land on pavement. All four beds work in both lighting modes.
-- 1, 2 and 3 recall studio views 01, 07 and 11. The positions in `src/main.ts` are visual estimates at a 3:2 viewport. Portrait views widen vertically. M switches the fixture groups without moving the observer. The historical view pauses the match.
-- For Pong select 07 with 2, then switch with M. Hold F for half a second or press Enter to start. Tap J as the ball reaches the cyan marker on the right, then F at the magenta marker on the left. The on-screen F and J controls also accept touch. Each press counts once. Each player has three lives. Enter or Restart begins a fresh match.
-- `src/game.ts` holds the independent pixel count, active length in metres and height. The default 70 addresses exclude the four muted leaders. A 5 m span assumes 14 addressable segments per metre. The 1.65 m mounting height and beam positions are design proposals. This browser study has no GPIO or strip driver.
+- The page opens on 1D Pong with a demo match (left out with reduced motion), seen from behind both player stands. 1 recalls that view and 2 stands just behind the left player’s ring. 3, 4 and 5 recall studio views 01, 07 and 11. The positions in `src/main.ts` are visual estimates at a 3:2 viewport. Portrait views widen vertically. M switches between the proposal and 2025 without moving the observer. The historical view pauses the match.
+- Hold F for half a second or press Enter to start. Tap J as the ball reaches the cyan marker on the right, then F at the magenta marker on the left. The on-screen F and J controls also accept touch. Each press counts once. Each player has three lives. Enter or Restart begins a fresh match.
+- `src/game.ts` holds the independent pixel count, active length in metres and height. The default 70 addresses exclude the four muted leaders. The 7 m span uses 100 mm per address, and the line hangs 3 m above the pavement. `src/outline.ts` holds the sculpture and `src/stand.ts` the stands. All of these are design proposals. This browser study has no GPIO or strip driver.
+
+## The proposal
+
+**Player stands.** The break-beams used to sit on the wall, where a player looked along the line instead of at it. Two black stands now stand 4.1 m in front of the wall at x = ±3 m, with a fine ring on the paving 0.62 m behind each. `src/stand.ts` builds them: one rounded pillar, 1.06 m high, cut in two by a 70 mm slit that flares at the top. A flat hand chops down through it and breaks two level beams 80 mm apart. The time between them gives the speed of the hand, about 160 ms for a slow hand at 0.5 m/s and 20 ms for a fast one at 4 m/s. The game does not use that speed yet. The slit runs down to the foot, so a hand meets no hard stop. A light line in the outer half shines past the senders onto the opposite face. The festival pair moves 1.8 m east in this mode, out of the right-hand player’s view.
+
+**Line.** The line keeps its look. It grew from 5 m to 7 m and moved from 1.65 m to 3 m high, above the GNIST mark and the lettering. The game logic still sees 70 addresses.
+
+**Knocked.** The sculpture draws the edges of the container with 85 of the 87 tubes of _Sparks Will Fly_, as if a hard hit had knocked its outline loose. It is slightly larger than the body and tilted 3.9°. `src/outline.ts` holds the geometry. The tubes stand 0.2 m off the front, because the tyres already stand 0.15 m proud of it. The highest corner rises about 0.5 m above the roof. The lower edge leaves gaps at the glazed entrance and at the service door. Each 0.62 m tube carries six WS2811 addresses, 510 in all.
+
+`src/sweep.ts` computes one RGB frame for them. It reads the match and never changes it:
+
+| Match     | Outline                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| Idle      | Warm white drifts along the box and both ends breathe with the markers    |
+| Rally     | A slice of light runs through all four long edges, level with the ball    |
+| Return    | Light shoots in from that player’s end, in their colour, white if perfect |
+| Miss      | The ball’s light runs once through the box in the winner’s colour         |
+| Match won | The box fills from the winner’s end, then glitters                        |
+
+The line blinks as in Fusion, but the outline only swells. A test holds it to three swings a second. With reduced motion the travelling light is left out.
 
 ## Fusion Pong and idle mode
 
-The idle markers pulse every 2.6 seconds. After ten idle minutes, two automatic players take over at 30% volume, with a 15% miss chance and a 10% perfect chance on successful returns. Hold F for half a second to take over, or use Start. Demo games return directly to idle. The second pad’s rhythm game is outside this walkthrough. Changing to the historical view or hiding the tab pauses the arcade clock.
+The idle markers pulse every 2.6 seconds. After ten idle minutes, two automatic players take over at 30% volume, with a 15% miss chance and a 10% perfect chance on successful returns. Hold F for half a second to take over, or use Start. Demo games return directly to idle. The page also opens on one demo game, which is a choice of this walkthrough. The second pad’s rhythm game is outside this walkthrough. Changing to the historical view or hiding the tab pauses the arcade clock.
 
 The first white serve travels from index 8 to 61 in two seconds. A return within one address is perfect and within four is good, on either side of the marker. The hit test uses the continuous position before rounding. Returns take on the player’s colour and increase rally speed by 3%. A perfect adds 30% for the next traversal. After a miss, the winner’s half flashes five times, then the losing player serves at base speed. The Python loop uses full brightness and starts the next serve immediately after the flashes. It never applies the configured extra serve delay or point intensity. Match scores fill in 11-address steps, followed by ten winner flashes and a return to idle.
 
@@ -38,7 +58,7 @@ The continuous side faces +Z. The blue end is +X. The raised entrance hood faces
 
 `src/bake.ts` works out the light once per study while the page loads: a map for the pavement, one for each wall, and a coarse 3D volume that lights everything else. No fixture is a live light, so extra tubes add load time and very little frame time. The warm fill on the festival pair is the exception. Reload after editing a fixture. The bake covers direct light with approximate falloff. It has no bounced light or traced shadows. `src/shadows.ts` projects the shell, visitor and festival pair onto the pavement, and `src/quay.ts` paints the soft contact shadows. The pavement and water shaders are in `src/surfaces.ts`.
 
-`src/lens.ts` draws the scene into its own buffer, builds the glare from six small buffers and develops the result to the canvas. `src/beam.ts` draws the live Pong line over the finished picture, so a rally does not redraw the harbour. It reads the depth of the scene, so people and props in front of the line hide it. The skyline, glass and lighting remain visibly simplified compared with the photography.
+`src/lens.ts` draws the scene into its own buffer, builds the glare from six small buffers and develops the result to the canvas. `src/beam.ts` draws the live Pong line over the finished picture, and `src/tubes.ts` adds the sculpture, so a rally does not redraw the harbour. Both read the depth of the scene, so people and props in front hide the light. The halos are drawn at a quarter of the resolution. `src/wash.ts` sums their light on the front wall and the paving from weights worked out at load. Everything else takes a fixed average colour, so the figures and the water do not follow the animation. Without a GPU the sculpture updates about three times a second and the ball keeps its full rate. The skyline, glass and lighting remain visibly simplified compared with the photography.
 
 ### Photograph alignment
 
@@ -60,11 +80,13 @@ The Pages workflow deploys from `main` on push and via manual dispatch, publishi
 
 ## Verification
 
-Run `npm run lint`, `npm test` and `npm run build`. The tests need Python 3.11 or later on PATH as `python3`. They compare the TypeScript game against the unmodified Python package on controlled timelines, and check movement in both modes, the bench geometry and the resolution control. The comparison covered 3,004 snapshots, including all 210 RGB bytes per frame, cue order, marker boundaries, returns, misses, score reveals and idle brightness.
+Run `npm run lint`, `npm test` and `npm run build`. The tests need Python 3.11 or later on PATH as `python3`. They compare the TypeScript game against the unmodified Python package on controlled timelines, and check movement in both modes, the bench geometry, the resolution control and the proposal: tube count and length, clearances, free doors, sight lines from both rings and the light animation. The comparison covered 3,004 snapshots, including all 210 RGB bytes per frame, cue order, marker boundaries, returns, misses, score reveals and idle brightness.
 
-With the production preview running, use `npx playwright install chromium`, `npm run smoke` and `npm run play`. CHROME may point to a compatible executable. Screenshots go to `.codex-tmp/after` and `.codex-tmp/play`. Smoke checks bookmarks, pose preservation, jump and landing, sprint collision, reset and failed requests. Play exercises both beams in real time, checks non-silent decoded buffers and playback rates, checks that the harbour stays behind the live line, watches a match to idle and advances the browser clock through the ten-minute wait to test demo takeover. It checks audio engine playback, not acoustic output.
+Set `URL` to test another address. With the production preview running, use `npx playwright install chromium`, `npm run smoke` and `npm run play`. CHROME may point to a compatible executable. Screenshots go to `.codex-tmp/after` and `.codex-tmp/play`. Smoke checks the opening view, bookmarks, pose preservation, jump and landing, sprint collision, reset and failed requests. Play exercises both beams in real time, checks non-silent decoded buffers and playback rates, checks that the harbour stays behind the live line, watches a match to idle and advances the browser clock through the ten-minute wait to test demo takeover. It checks audio engine playback, not acoustic output.
 
 ### Local measurement
+
+These figures predate the sculpture. Its cost on the T14s has not been measured. In SwiftShader a Pong rally kept its median frame time of 16 to 17 ms at 1200 × 800, with more late frames than before.
 
 The target was a ThinkPad T14s with a Ryzen 5 PRO 4650U and its integrated Vega GPU, driving a 2560 × 1440 monitor at 1.25 scaling. Each figure below compares `7d2c45a`, the version before the baked lighting, with the rewrite over 10 s of walking and turning. The two versions alternated, with three runs each. Values are the median frame time of the middle run and the range of frames that took longer than 20 ms.
 

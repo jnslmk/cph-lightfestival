@@ -110,6 +110,8 @@ export function lens(renderer: T.WebGLRenderer) {
     `uniform sampler2D source;
  void main(){gl_FragColor=vec4(texelFetch(source,ivec2(gl_FragCoord.xy),0).rgb,1.);}`,
   );
+  // The same picture with the slower light of the outline added.
+  const stage = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
   let printed = false;
   const quad = new FullScreenQuad(finish);
   function step(
@@ -177,8 +179,9 @@ export function lens(renderer: T.WebGLRenderer) {
       quad.render(renderer);
     },
     // Put the same picture back for the live line to be drawn over. It is
-    // developed once and copied from then on.
-    reprint() {
+    // developed once and copied from then on. A layer is kept along with it until
+    // it is passed as fresh, which spares a software renderer most of a frame.
+    reprint(layer?: () => void, fresh = true) {
       const { width, height } = renderer.domElement;
       if (!printed || print.width !== width || print.height !== height) {
         print.setSize(width, height);
@@ -186,9 +189,20 @@ export function lens(renderer: T.WebGLRenderer) {
         renderer.setRenderTarget(print);
         quad.render(renderer);
         printed = true;
+        fresh = true;
+      }
+      quad.material = copy;
+      copy.uniforms.source.value = print.texture;
+      if (layer) {
+        if (fresh) {
+          stage.setSize(width, height);
+          renderer.setRenderTarget(stage);
+          quad.render(renderer);
+          layer();
+        }
+        copy.uniforms.source.value = stage.texture;
       }
       renderer.setRenderTarget(null);
-      quad.material = copy;
       quad.render(renderer);
     },
   };

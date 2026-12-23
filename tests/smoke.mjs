@@ -22,18 +22,27 @@ try {
   });
   p.on("requestfailed", (r) => errors.push(r.url()));
   p.setDefaultTimeout(90000);
-  await p.goto("http://localhost:4173/cph-lightfestival/");
+  await p.goto(process.env.URL ?? "http://localhost:4173/cph-lightfestival/");
   await p.waitForSelector("canvas[data-pose]");
   const pose = () => p.locator("canvas[data-pose]").getAttribute("data-pose");
   const shot = async (n) => {
     await p.waitForTimeout(450);
     await p.screenshot({ path: root + "/" + n + ".png" });
   };
+  // The page opens on the proposal, with a demo match behind both stands.
+  const pressed = (id) => p.locator(id).getAttribute("aria-pressed");
+  assert.equal(await pressed("#draft"), "true");
+  assert.equal(await pressed('[data-view="0"]'), "true");
+  await p.waitForSelector("text=Demo · hold F to join");
+  await shot("first");
+  await p.keyboard.press("2");
+  await shot("player");
+  await p.keyboard.press("m");
   for (const [i, n] of ["01", "07", "11"].entries()) {
-    await p.keyboard.press(String(i + 1));
+    await p.keyboard.press(String(i + 3));
     await shot(n);
   }
-  await p.keyboard.press("2");
+  await p.keyboard.press("4");
   await p.waitForFunction(
     () => JSON.parse(document.querySelector("canvas").dataset.pose)[2] === 10,
   );
@@ -64,8 +73,7 @@ try {
   await shot("near");
   await p.keyboard.press("r");
   await p.waitForFunction(
-    () =>
-      JSON.parse(document.querySelector("canvas").dataset.pose)[0] === 11.02,
+    () => JSON.parse(document.querySelector("canvas").dataset.pose)[0] === -0.9,
   );
   await p.setViewportSize({ width: 390, height: 844 });
   await shot("mobile");

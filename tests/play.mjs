@@ -32,22 +32,18 @@ try {
       return start.apply(this, args);
     };
   });
-  await p.goto("http://localhost:4173/cph-lightfestival/");
+  await p.goto(process.env.URL ?? "http://localhost:4173/cph-lightfestival/");
   await p.waitForSelector("canvas[data-pose]");
-  await p.keyboard.press("2");
-  await p.keyboard.press("m");
-  await p.waitForSelector('#draft[aria-pressed="true"]');
   const shot = (n) => p.screenshot({ path: root + "/" + n + ".png" });
   const phase = (s) =>
     p.waitForFunction(
       (s) => document.querySelector("output").dataset.phase === s,
       s,
     );
-  await phase("idle");
-  await shot("idle");
-  await p.keyboard.down("f");
-  await phase("rally");
-  await p.keyboard.up("f");
+  await p.waitForSelector("text=Demo · hold F to join");
+  // The first gesture both frees the sound and takes over from the demo.
+  await p.keyboard.press("Enter");
+  await p.waitForSelector("text=3 – 3 lives");
   await p.waitForTimeout(500);
   await shot("rally");
   const hit = async (key, head, returns) => {
@@ -73,6 +69,7 @@ try {
   await shot("score");
   await phase("applause");
   await phase("idle");
+  await shot("idle");
   // The harbour must stay behind the live line while only the line is redrawn.
   const wall = await p.evaluate(async (png) => {
     const image = new Image();
@@ -83,7 +80,7 @@ try {
     canvas.height = image.height;
     const g = canvas.getContext("2d");
     g.drawImage(image, 0, 0);
-    return [...g.getImageData(600, 320, 1, 1).data];
+    return [...g.getImageData(200, 480, 1, 1).data];
   }, picture.toString("base64"));
   assert.ok(wall[0] > 15 && wall[1] > 15 && wall[2] > 15, wall.join());
   const notes = await p.evaluate(() => window.notes);

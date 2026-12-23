@@ -1,9 +1,13 @@
 import { Vector3 } from "three";
+import { stand, stations } from "./stand";
 import { Bed, bedAt, reboundSpeed, rowZ, wells } from "./trampoline";
 
 const gravity = 14;
 const groundBuffer = 0.12;
 const pumpWindow = 0.28;
+
+// In the proposal the festival pair stands east of the line, clear of the stands.
+export const duoShift = 1.8;
 
 export class Walker {
   readonly beds: Bed[];
@@ -94,18 +98,31 @@ export class Walker {
       .applyAxisAngle(new Vector3(0, 1, 0), yaw);
     const v = this.velocity;
     function blocked(x: number, z: number) {
+      const pair = draft ? duoShift : 0;
+      // Switching modes can put a figure or a stand on top of the visitor. Steps
+      // that lead away from its centre are always free.
+      const within = (cx: number, cz: number, r: number) =>
+        Math.hypot(x - cx, z - cz) <
+        Math.min(r, Math.hypot(p.x - cx, p.z - cz));
+      // Both models lean in from their feet, which keeps the camera clear at eye
+      // height. The elbow and cup project beyond the left shoulder.
+      const duoAt = (x: number, z: number) =>
+        Math.hypot(x - 3.05 - pair, z - 3.4) < 0.41 ||
+        Math.hypot(x - 2.67 - pair, z - 3.7) < 0.24 ||
+        Math.hypot(x - 3.72 - pair, z - 2.98) < 0.41;
       return (
         Math.abs(x) > 19 ||
         z < -6.68 ||
         z > 16 ||
-        // Both models lean in from their feet. Keep the camera clear at eye height.
-        Math.hypot(x - 3.05, z - 3.4) < 0.41 ||
-        // The elbow and cup project beyond the left shoulder.
-        Math.hypot(x - 2.67, z - 3.7) < 0.24 ||
-        Math.hypot(x - 3.72, z - 2.98) < 0.41 ||
-        (!draft &&
-          Math.hypot(x + 2.39, z - 2.13) <
-            Math.min(0.46, Math.hypot(p.x + 2.39, p.z - 2.13))) ||
+        (duoAt(x, z) && !(duoAt(p.x, p.z) && !within(3.36 + pair, 3.3, 9))) ||
+        (draft &&
+          stations.some(
+            (s) =>
+              Math.abs(x - s.x) < stand.width / 2 + 0.25 &&
+              Math.abs(z - s.z) < stand.depth / 2 + 0.25 &&
+              within(s.x, s.z, 1),
+          )) ||
+        (!draft && within(-2.39, 2.13, 0.46)) ||
         (x > -11.9 && x < -7.3 && z > -0.54 && z < 2.77) ||
         (x > -12 && x < -6.5 && z > 2.67 && z < 6.8) ||
         (Math.abs(x + 13) < 0.4 && z > -4.18 && z < 4.2) ||
