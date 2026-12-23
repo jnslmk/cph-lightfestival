@@ -7,7 +7,7 @@ const result = await build({
   logLevel: "error",
   build: { write: false, lib: { entry: "src/motion.ts", formats: ["es"] } },
 });
-const { Walker } = await import(
+const { Walker, duoShift } = await import(
   "data:text/javascript," + encodeURIComponent(result[0].output[0].code)
 );
 function setup(x = 0, z = 10, draft = false) {
@@ -87,19 +87,22 @@ test("the crate, table and door step stop the visitor but leave a way round", ()
   assert.ok(p.z > 3);
 });
 test("a diagonal sprint into the trailer corner can reverse out", () => {
-  const walker = new Walker();
-  const p = new Vector3(11.02, 1.57, 8.755);
-  for (const key of ["KeyW", "KeyS"]) {
-    const keys = new Set([key, "ShiftLeft"]);
-    for (let frame = 0; frame < 120; frame++) {
-      walker.move(p, 0.674, keys, true, 1 / 60);
-      assert.ok(
-        Math.abs(p.x) >= 5.43 || Math.abs(p.z) >= 1.76,
-        p.toArray().join(", "),
-      );
+  for (const draft of [true, false]) {
+    const walker = new Walker();
+    const p = new Vector3(11.02, 1.57, 8.755);
+    // The proposal puts the festival pair behind this corner. Step round them.
+    for (const key of draft ? ["KeyW", "KeyD", "KeyS"] : ["KeyW", "KeyS"]) {
+      const keys = new Set([key, "ShiftLeft"]);
+      for (let frame = 0; frame < 120; frame++) {
+        walker.move(p, 0.674, keys, draft, 1 / 60);
+        assert.ok(
+          Math.abs(p.x) >= 5.43 || Math.abs(p.z) >= 1.76,
+          p.toArray().join(", "),
+        );
+      }
     }
+    assert.ok(p.x > 8 && p.z > 4, p.toArray().join(", "));
   }
-  assert.ok(p.x > 8 && p.z > 5);
 });
 
 test("all four beds start at ground jump height and flex only on landing", () => {
@@ -265,7 +268,7 @@ test("the camera stops at each trophy visitor and can back away in either mode",
       [3.05, 3.4],
       [3.72, 2.98],
     ]) {
-      const { p, step } = setup(x, 6, draft);
+      const { p, step } = setup(x + (draft ? duoShift : 0), 6, draft);
       step(1, "ShiftLeft", "KeyW");
       assert.ok(p.z >= z + 0.41 && p.z < z + 0.46);
       step(1, "KeyS");
@@ -276,14 +279,47 @@ test("the camera stops at each trophy visitor and can back away in either mode",
 
 test("approaching the raised elbow or jumping toward the cup stops outside the arm", () => {
   for (const draft of [true, false]) {
-    const { p, step, walker } = setup(2.62, 4.2, draft);
+    const shift = draft ? duoShift : 0;
+    const { p, step, walker } = setup(2.62 + shift, 4.2, draft);
     step(0.35, "KeyW");
     assert.ok(p.z > 3.93 && p.z < 3.97);
     walker.jump();
     step(0.25, "ShiftLeft", "KeyW");
     assert.ok(p.y > 2.1);
-    assert.ok(Math.hypot(p.x - 2.67, p.z - 3.7) >= 0.24);
+    assert.ok(Math.hypot(p.x - shift - 2.67, p.z - 3.7) >= 0.24);
     step(0.75, "KeyS");
     assert.ok(p.z > 5);
+  }
+});
+
+test("the player stands stop the visitor in the proposal and are absent in 2025", () => {
+  for (const x of [-3, 3])
+    for (const draft of [true, false]) {
+      const { p, step } = setup(x, 6.3, draft);
+      step(1, "KeyW");
+      if (draft) assert.ok(p.z >= 5.65 && p.z < 5.71, String(p.z));
+      else assert.ok(p.z < 4.5);
+      step(1.5, "KeyS");
+      assert.ok(p.z > 6.3);
+    }
+});
+
+test("a visitor standing where the proposal puts something can walk off", () => {
+  for (const [x, z] of [
+    [-3, 5.32],
+    [3.02, 5.25],
+    [3.07 + duoShift, 3.42],
+    [3.72 + duoShift, 3.1],
+    // Between the two figures, where their outlines overlap.
+    [2.834 + duoShift, 3.677],
+    [4.52, 3.63],
+  ]) {
+    // Some ways lead through the obstacle. At least two must lead out.
+    const free = ["KeyW", "KeyS", "KeyA", "KeyD"].filter((key) => {
+      const { p, step } = setup(x, z, true);
+      step(1.5, key);
+      return Math.hypot(p.x - x, p.z - z) > 1;
+    });
+    assert.ok(free.length >= 2, `from ${x}, ${z}: ${free.join() || "none"}`);
   }
 });

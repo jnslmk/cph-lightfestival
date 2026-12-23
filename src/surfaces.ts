@@ -1,5 +1,6 @@
 import * as T from "three";
 import { lightUniforms, paving } from "./bake";
+import { duoShift } from "./motion";
 import { halfLength, halfWidth, rowZ, wells } from "./trampoline";
 
 // Packed stones in a seamless tile: slope in RG, tone in B and height in A.
@@ -143,7 +144,9 @@ export function pavement(uniforms: GroundUniforms) {
  light*=mix(1.,rake,length(heading)*.8);
  float dark=.05+.95*texture2D(contacts,vec2(.5)+vec2(q.x,-q.y)/vec2(32.,16.)).r;
  vec3 thrown=textureLod(shadows,vec2(.5)+vec2(q.x,-q.y)/vec2(16.,8.),1.7).rgb;
- // Red holds the trailer, green the 2025 visitor and blue the festival pair.
+ if(mode>.5)thrown.b=textureLod(shadows,vec2(.5)+vec2(q.x-${duoShift.toFixed(2)},-q.y)/vec2(16.,8.),1.7).b;
+ // Red holds the trailer, green the 2025 visitor and blue the festival pair,
+ // which stands further east in the proposal.
  if(mode<.5)light*=.44+.56*thrown.g;
  dark*=.36+.64*thrown.b;
  vec3 ambient=vec3(.026,.030,.046)+vec3(.030,.018,.009)*smoothstep(6.,16.,q.y);

@@ -1,30 +1,44 @@
 import * as T from "three";
 import { line } from "./game";
+import { ground } from "./wash";
 
-// The live line. It is drawn over the developed picture, so a rally only costs
-// two quads per frame and the harbour behind it need not be rendered again.
-export function beam(
-  noise: T.Texture,
-  depth: T.Texture,
-  area: T.IUniform<T.Vector2>,
-  camera: T.PerspectiveCamera,
-) {
+// Everything that changes with the game is drawn over the developed picture, so a
+// rally costs a few quads per frame and the harbour behind it is not rendered
+// again. These lines hide it behind whatever the scene holds in front.
+export const occlusion = `
+ uniform highp sampler2D depth;uniform vec2 clip,canvas,area;
+ vec4 metres(vec4 d){return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));}
+ // Share of the light at this distance that nothing stands in front of.
+ float seen(float away){
+ ivec2 size=ivec2(vec2(textureSize(depth,0))*area+.5);
+ vec2 q=gl_FragCoord.xy/canvas*vec2(size)-.5,f=fract(q);ivec2 i=ivec2(floor(q)),e=size-1;
+ vec4 d=vec4(texelFetch(depth,clamp(i,ivec2(0),e),0).r,texelFetch(depth,clamp(i+ivec2(1,0),ivec2(0),e),0).r,
+ texelFetch(depth,clamp(i+ivec2(0,1),ivec2(0),e),0).r,texelFetch(depth,clamp(i+1,ivec2(0),e),0).r);
+ vec4 near=step(away-.06,metres(d));
+ return mix(mix(near.x,near.y,f.x),mix(near.z,near.w,f.x),f.y);}
+ float seen(){return seen(metres(vec4(gl_FragCoord.z)).x);}`;
+export type Occlusion = {
+  depth: T.IUniform<T.Texture>;
+  clip: T.IUniform<T.Vector2>;
+  canvas: T.IUniform<T.Vector2>;
+  area: T.IUniform<T.Vector2>;
+};
+
+// The game line on the wall.
+export function beam(noise: T.Texture, shared: Occlusion, floor: T.Texture) {
   const data = new Uint8Array(line.pixels * 4);
   const frame = new T.DataTexture(data, line.pixels, 1);
   frame.minFilter = T.LinearMipmapLinearFilter;
   frame.magFilter = T.LinearFilter;
   frame.generateMipmaps = true;
-  const scene = new T.Scene();
   const uniforms = {
     frame: { value: frame },
     noise: { value: noise },
     span: { value: line.span },
     width: { value: line.width },
     mount: { value: line.height },
-    depth: { value: depth },
-    clip: { value: new T.Vector2(camera.near, camera.far) },
-    canvas: { value: new T.Vector2() },
-    area,
+    floorLight: { value: floor },
+    ...shared,
   };
   const material = (fragmentShader: string, light = "") =>
     new T.ShaderMaterial({
@@ -39,17 +53,8 @@ export function beam(
  void main(){p=(modelMatrix*vec4(position,1.)).xyz;sum=vec3(0.);${light}
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader:
-        `varying vec3 p,sum;uniform sampler2D frame,noise;uniform float span,width,mount;
- uniform highp sampler2D depth;uniform vec2 clip,canvas,area;
- vec4 metres(vec4 d){return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));}
- // Share of the line that nothing in the scene stands in front of.
- float seen(){
- ivec2 size=ivec2(vec2(textureSize(depth,0))*area+.5);
- vec2 q=gl_FragCoord.xy/canvas*vec2(size)-.5,f=fract(q);ivec2 i=ivec2(floor(q)),e=size-1;
- vec4 d=vec4(texelFetch(depth,clamp(i,ivec2(0),e),0).r,texelFetch(depth,clamp(i+ivec2(1,0),ivec2(0),e),0).r,
- texelFetch(depth,clamp(i+ivec2(0,1),ivec2(0),e),0).r,texelFetch(depth,clamp(i+1,ivec2(0),e),0).r);
- vec4 near=step(metres(vec4(gl_FragCoord.z))-.06,metres(d));
- return mix(mix(near.x,near.y,f.x),mix(near.z,near.w,f.x),f.y);}
+        `varying vec3 p,sum;uniform sampler2D frame,noise,floorLight;uniform float span,width,mount;
+${occlusion}
  vec3 lit(float x,float lod){float u=x/span+.5;
  vec3 c=pow(textureLod(frame,vec2(u,.5),lod).rgb,vec3(.65));
  return c*smoothstep(0.,.02+.03*lod,u+.012*lod)*smoothstep(0.,.02+.03*lod,1.-u+.012*lod);}` +
@@ -73,16 +78,19 @@ export function beam(
   );
   strip.position.set(0, line.height, 1.28);
   // Light thrown forward on the paving, from ten segments of the line. It
-  // varies over metres, so the corners of a quarter-metre grid carry it.
+  // varies over metres, so the corners of a coarse grid carry it. The outline
+  // adds its own from a small map.
   const spill = new T.Mesh(
-    new T.PlaneGeometry(12, 6, 48, 24),
+    new T.PlaneGeometry(ground.w, ground.d, 60, 30),
     material(
       `void main(){
  float grit=texture2D(noise,p.xz*.33).g*.6+texture2D(noise,p.xz*.068).r*.5;
  float soft=max(.008,fwidth(p.z)*.7);
  float path=1.+.8*smoothstep(-soft,soft,.41-abs(p.z-3.77));
- float edge=smoothstep(0.,1.5,6.-abs(p.x))*smoothstep(0.,1.5,7.3-p.z);
- gl_FragColor=vec4(sum*grit*path*edge*seen()*.62,1.);}`,
+ float edge=smoothstep(0.,2.,${(ground.w / 2).toFixed(1)}-abs(p.x))*smoothstep(0.,2.5,${(ground.z + ground.d).toFixed(2)}-p.z);
+ vec2 at=vec2(p.x/${ground.w.toFixed(1)}+.5,(p.z-${ground.z.toFixed(2)})/${ground.d.toFixed(1)});
+ vec3 light=texture2D(floorLight,at).rgb;light*=light*${ground.scale.toFixed(2)};
+ gl_FragColor=vec4((sum*.62+light)*grit*path*edge*seen(),1.);}`,
       `
  for(int i=0;i<10;i++){
  float x=(float(i)+.5)/10.*span-.5*span;
@@ -92,12 +100,10 @@ export function beam(
     ),
   );
   spill.rotation.x = -Math.PI / 2;
-  spill.position.set(0, 0.012, 4.3);
-  scene.add(spill, strip);
-  strip.onBeforeRender = spill.onBeforeRender = (renderer) =>
-    void renderer.getDrawingBufferSize(uniforms.canvas.value);
+  spill.position.set(0, 0.012, ground.z + ground.d / 2);
   return {
-    scene,
+    strip,
+    spill,
     // Returns whether anything changed since the previous frame.
     load(pixels: Uint8Array) {
       let changed = false;

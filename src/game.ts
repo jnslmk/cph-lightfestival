@@ -1,6 +1,6 @@
 // The supplied Fusion PongManager judges continuous distance. Only the LED
 // projection rounds the position. All times here are integer arcade milliseconds.
-export const line = { pixels: 70, span: 5, width: 0.01, height: 1.65 };
+export const line = { pixels: 70, span: 7, width: 0.01, height: 3 };
 export type Cue = "hit" | "perfect" | "miss" | "applause" | "chime";
 type Phase =
   "idle" | "rally" | "point_flash" | "game_over" | "score" | "applause";

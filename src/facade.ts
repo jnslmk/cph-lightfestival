@@ -270,10 +270,11 @@ export function facade(
   // The printed walls belong to the trailer and stay in both studies.
   const walls = new T.Group();
   const mode = { value: 0 };
+  const prints = faces.map(paint);
   faces.forEach((face, index) => {
     const material = new T.ShaderMaterial({
       uniforms: {
-        paint: { value: paint(face, index) },
+        paint: { value: prints[index] },
         lampLight: { value: bake.wall(face, bottom, height, lamps, true) },
         beamLight: { value: bake.wall(face, bottom, height, beams, false) },
         mode,
@@ -302,6 +303,6 @@ export function facade(
   const leaks = new T.Group();
   slots(leaks);
   lampsGroup.add(leaks);
-  return { walls, lamps: lampsGroup, mode };
+  return { walls, lamps: lampsGroup, mode, front: prints[0] };
 }
 export { receive };

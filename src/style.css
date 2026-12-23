@@ -64,11 +64,16 @@ button[aria-pressed="true"] {
   background: #faf9f4;
   color: #12131c;
 }
-em,
-span {
+em {
   margin-left: 6px;
   font-style: normal;
   font-weight: 400;
+}
+i {
+  margin-right: 4px;
+  font-style: normal;
+  font-weight: 400;
+  opacity: 0.7;
 }
 aside,
 output {
@@ -77,21 +82,45 @@ output {
 }
 section,
 p {
-  top: 16%;
   margin: auto;
   width: max-content;
+}
+p {
+  top: 16%;
+}
+/* The pads sit under the picture, so nothing covers the line or the crest. */
+section {
+  bottom: calc(4% + 72px);
+  gap: 4px;
+}
+section div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 168px;
+}
+section div button {
+  padding: 6px 16px;
 }
 [hidden] {
   display: none;
 }
 #left {
   color: #ff76f9;
+  background: #ff00be2e;
 }
 #right {
   color: #57deff;
+  background: #00aaff2e;
 }
 output {
   padding: 0 10px;
+}
+#left,
+#right {
+  min-width: 72px;
+  min-height: 52px;
+  font-size: 18px;
 }
 @media (max-width: 750px) {
   header,
@@ -107,11 +136,24 @@ output {
   aside {
     font-size: 11px;
   }
+  /* One thumb on each side of the phone. */
   section {
-    top: 23%;
-    flex-wrap: wrap;
-    max-width: 90%;
-    justify-content: center;
+    bottom: calc(4% + 104px);
+    width: auto;
+    max-width: none;
+    justify-content: space-between;
+  }
+  #left,
+  #right {
+    min-width: 84px;
+    min-height: 72px;
+    font-size: 26px;
+  }
+  footer nav button {
+    padding: 10px 8px;
+  }
+  i {
+    display: none;
   }
   output {
     font-size: 11px;
@@ -133,11 +175,6 @@ section {
 }
 section button:active {
   background: #fff3;
-}
-#left,
-#right {
-  min-width: 44px;
-  font-size: 16px;
 }
 @media (max-width: 750px) {
   aside {

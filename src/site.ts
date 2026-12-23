@@ -4,30 +4,16 @@ import { chassis } from "./chassis";
 import { facade } from "./facade";
 import { samples, type Light } from "./fixtures";
 import { line } from "./game";
+import { frame, rods } from "./outline";
+import { duoShift } from "./motion";
 import { promenade } from "./promenade";
 import { props } from "./props";
 import { batch, quay, texture } from "./quay";
 import { pavingShadows } from "./shadows";
+import { stands } from "./stand";
 import { visitor } from "./visitor";
 import * as T from "three";
 
-const basic = (c: T.ColorRepresentation) =>
-  new T.MeshBasicMaterial({ color: c });
-function box(
-  parent: T.Group,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-  m: T.Material,
-) {
-  const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m);
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
-  return mesh;
-}
 function panel(
   parent: T.Group,
   x: number,
@@ -42,31 +28,6 @@ function panel(
   parent.add(mesh);
   return mesh;
 }
-const halo = texture(128, 128, (g) => {
-  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [t, a] of [
-    [0, 1],
-    [0.12, 0.65],
-    [0.38, 0.21],
-    [0.7, 0.06],
-    [1, 0],
-  ])
-    r.addColorStop(t, "rgba(255,255,255," + a + ")");
-  g.fillStyle = r;
-  g.fillRect(0, 0, 128, 128);
-});
-function glow(c: T.ColorRepresentation, opacity: number) {
-  return new T.MeshBasicMaterial({
-    color: c,
-    map: halo,
-    transparent: true,
-    opacity,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-    side: T.DoubleSide,
-  });
-}
-
 // Lamps along the street stand in both studies.
 function streetLamps(): Light[] {
   return [-3, -2, -1, 0, 1, 2].map((i) => ({
@@ -77,7 +38,6 @@ function streetLamps(): Light[] {
 export function site(
   scene: T.Scene,
   shell: T.Group,
-  config: typeof line,
   renderer: T.WebGLRenderer,
 ) {
   const history = new T.Group(),
@@ -97,26 +57,25 @@ export function site(
 
   const bake = baker(renderer);
   const tubes = samples(4);
-  const reach = config.span / 2 + 0.34;
-  const beams: Light[] = [-1, 1].flatMap((s) =>
-    [-0.18, -0.06, 0.06, 0.18].map((y): Light => ({
-      at: [s * reach, 1.42 + y, 1.45],
-      color: new T.Color(s < 0 ? 0xff00ff : 0x00c8ff).multiplyScalar(0.8),
-    })),
-  );
+  // A soft neutral fill keeps the wall and the stands readable. People and props
+  // take the mean light of the outline from the same bake. Its moving light on the
+  // wall and the paving comes from wash.ts.
+  const fills: Light[] = [-1, 1].map((s) => ({
+    at: [s * 3.4, 4.6, 7.4],
+    color: new T.Color(1, 0.86, 0.72).multiplyScalar(2.4),
+  }));
+  const outline: Light[] = rods().map(({ a, b }) => ({
+    at: a.map((v, i) => (v + b[i]) / 2) as Light["at"],
+    color: new T.Color(1, 0.7, 0.45).multiplyScalar(0.05),
+  }));
   const studies = [
     bake.lighting([...tubes, ...streetLamps()]),
-    bake.lighting([...beams, ...streetLamps()]),
+    bake.lighting([...fills, ...outline, ...streetLamps()]),
   ];
-  const { walls, lamps, mode } = facade(bake, tubes, beams);
+  const { walls, lamps, mode, front } = facade(bake, tubes, fills);
   bake.dispose();
   scene.add(walls);
   const u = quay(scene, shadows);
-  const black = new T.MeshStandardMaterial({
-    color: 0x1d1922,
-    roughness: 0.36,
-    metalness: 0.55,
-  });
   const sign = texture(1536, 288, (g) => {
     g.scale(3, 3);
     g.font = "bold 64px Georgia";
@@ -140,48 +99,38 @@ export function site(
     }),
   ).rotation.y = Math.PI;
   history.add(lamps);
-  // Recessed opal channel. Its emitting face is drawn by beam.ts.
-  box(
-    proposal,
-    0,
-    config.height,
+  // The slim channel of the line. Its emitting face is drawn by beam.ts.
+  const channel = (z: number, h: number, d: number, m: T.Material) => {
+    const mesh = new T.Mesh(new T.BoxGeometry(line.span + d / 2, h, d), m);
+    mesh.position.set(0, line.height, z);
+    proposal.add(mesh);
+  };
+  channel(
     1.253,
-    config.span + 0.024,
     0.022,
     0.042,
-    black,
+    new T.MeshStandardMaterial({
+      color: 0x1d1922,
+      roughness: 0.36,
+      metalness: 0.55,
+    }),
   );
-  box(
-    proposal,
-    0,
-    config.height,
+  channel(
     1.275,
-    config.span,
-    config.width,
+    line.width,
     0.006,
-    basic(0x606574),
+    new T.MeshBasicMaterial({ color: 0x606574 }),
   );
-  for (const s of [-1, 1]) {
-    const c = s < 0 ? 0xff00ff : 0x00c8ff,
-      x = s * (config.span / 2 + 0.34);
-    box(proposal, x, 1.42, 1.34, 0.068, 0.58, 0.19, black);
-    box(
-      proposal,
-      x,
-      1.42,
-      1.44,
-      0.012,
-      0.49,
-      0.02,
-      basic(new T.Color(c).multiplyScalar(2.4)),
-    );
-    panel(proposal, x, 1.42, 1.47, 0.45, 1.1, glow(c, 0.36));
-  }
+  proposal.add(stands(), frame());
   scene.traverse((o) => {
     if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial)
       receive(o.material);
   });
+  const home = [duo.position.x, fill.position.x];
   function update(draft: boolean, seconds: number) {
+    // The festival pair steps aside, out of the right-hand player's view.
+    duo.position.x = home[0] + (draft ? duoShift : 0);
+    fill.position.x = home[1] + (draft ? duoShift : 0);
     const study = studies[Number(draft)];
     u.ground.value = study.ground;
     lightUniforms.bakedLight.value = study.volume;
@@ -196,5 +145,6 @@ export function site(
     updateBeds: u.updateBeds,
     update,
     noise: u.noiseMap.value,
+    paint: front,
   };
 }
