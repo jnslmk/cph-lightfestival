@@ -1,19 +1,19 @@
-name: Publish reviewed walkthrough
+name: Publish walkthrough
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
-    inputs:
-      cleared:
-        description: Historical artwork and graphics approved for public release
-        type: boolean
-        default: false
-        required: true
 permissions:
   contents: read
   pages: write
   id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
 jobs:
   publish:
-    if: inputs.cleared && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

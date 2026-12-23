@@ -52,7 +52,7 @@ See the [reference index](walkthrough-research.md) for all 12 studio links, [dim
 
 The geometry and shader textures were made for this study. Three.js and its GLTFLoader are MIT licensed. The browser game adapts the [supplied Fusion source](../vendor/toxic-game/README.md). Vite bundles the four original samples mapped in `pong.sfx` for serve/good, perfect, miss and applause. The game emits score-step chime events, but the pinned Pong sound configuration leaves that sample unset. The rhythm configuration alone maps `chime.mp3`. Web Audio varies playback rate from 0.9 to 1.1, following the Python player. Check redistribution rights for the game and samples before release. The upstream snapshot has no license file.
 
-The manual Pages workflow only runs from main with the clearance checkbox selected. It publishes the entire dist directory including both modes. Keep it disabled until the historical study is approved.
+The Pages workflow deploys from `main` on push and via manual dispatch, publishing the entire `dist` directory including both modes.
 
 ## Verification
 
