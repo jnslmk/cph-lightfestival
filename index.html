@@ -2,12 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GNIST | Havnegade 35</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Copenhagen Light Festival | 3D Pong at Havnegade 35</title>
   </head>
   <body>
     <header>
-      <div><strong>GNIST</strong><small>HAVNEGADE 35 / COPENHAGEN</small></div>
+      <div class="title">
+        <strong>Copenhagen Light Festival</strong><small>HAVNEGADE 35</small>
+      </div>
       <nav aria-label="Installation mode">
         <button id="pong" aria-pressed="true">3D Pong</button>
         <button id="knocked" aria-pressed="false">Knocked</button>
@@ -15,8 +20,28 @@
           Sparks Will Fly <em>2025</em>
         </button>
       </nav>
+      <label class="camera">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          aria-hidden="true"
+        >
+          <path
+            d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"
+          />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+        <select aria-label="Camera view"></select>
+      </label>
     </header>
-    <section>
+    <section aria-label="Pong controls">
+      <span class="touch" id="tip"
+        >Tap your side when the ball reaches your colour.</span
+      >
       <button id="left" aria-label="Left beam F">F</button>
       <div>
         <output></output>
@@ -25,19 +50,24 @@
       <button id="right" aria-label="Right beam J">J</button>
     </section>
     <footer>
-      <nav>
+      <nav aria-label="Camera views">
         <button data-view="0">Game</button><button data-view="1">Player</button
         ><button data-view="2"><i>01</i> Harbour</button
         ><button data-view="3"><i>07</i> Broadside</button
         ><button data-view="4"><i>11</i> Entrance</button>
       </nav>
+      <div id="move" class="touch"><span>Move</span></div>
       <aside>
-        <div id="bounce" hidden>Tap Space as you land to bounce higher</div>
-        WASD walk &nbsp; / &nbsp; Shift sprint &nbsp; / &nbsp; Space jump<br />Click
-        to look &nbsp; / &nbsp; Esc release &nbsp; / &nbsp; R reset
+        <div id="bounce" hidden></div>
+        <span class="keyboard"
+          >WASD walk &nbsp; / &nbsp; Shift sprint &nbsp; / &nbsp; Space jump<br />Click
+          to look &nbsp; / &nbsp; Esc release &nbsp; / &nbsp; R reset</span
+        >
+        <span class="touch">Drag to look around</span>
       </aside>
+      <button id="jump" class="touch">Jump</button>
     </footer>
-    <p>Loading harbour…</p>
+    <p role="status">Loading harbour…</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

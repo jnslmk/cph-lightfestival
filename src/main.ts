@@ -1,3 +1,4 @@
+import { controls } from "./controls";
 import { Sounds } from "./audio";
 import { bedAt } from "./trampoline";
 import { Walker } from "./motion";
@@ -52,6 +53,22 @@ const poses = [
   [-9, 1.52, -6, -1.2, 1.72, 0, 48, 1.49],
 ];
 const buttons = document.querySelectorAll<HTMLButtonElement>("[data-view]");
+const views = document.querySelector("select")!;
+views.add(new Option("Views", ""));
+views.options[0].disabled = true;
+buttons.forEach((button, i) =>
+  views.add(
+    new Option(button.innerText.trim().replace(/^\d+\s*/, ""), String(i)),
+  ),
+);
+views.onchange = () => {
+  bookmark(Number(views.value));
+  // Allow the same preset to be picked again after walking away.
+  views.value = "";
+  // Return keyboard shortcuts to the walkthrough after a view is chosen.
+  views.blur();
+};
+const touch = matchMedia("(any-pointer: coarse)");
 const sounds = new Sounds();
 const game = new Pong((cue, volume) => sounds.play(cue, volume));
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -75,13 +92,18 @@ function fit() {
     Math.max(1, Math.round(innerWidth * scale)),
     Math.max(1, Math.round(innerHeight * scale)),
     // Extra samples cost a software rasterizer several times the frame.
-    software ? (coarse ? 0 : 2) : 4,
+    software ? (coarse ? 0 : 2) : touch.matches ? 0 : 4,
     governor.scale,
   );
 }
 function resize() {
-  if (!software) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
+  // The governor shrinks the viewport, but full-size MSAA buffers still
+  // consume memory. Limit those allocations on high-density touch screens.
+  if (!software)
+    renderer.setPixelRatio(Math.min(devicePixelRatio, touch.matches ? 1.5 : 2));
+  // Let CSS size the canvas. A stale inline width can expand the mobile
+  // viewport when rotating from landscape back to portrait.
+  renderer.setSize(innerWidth, innerHeight, false);
   fit();
   camera.aspect = innerWidth / innerHeight;
   camera.fov =
@@ -108,19 +130,18 @@ bookmark(0);
 const el = (s: string) => document.querySelector<HTMLElement>(s)!;
 const canvas = renderer.domElement;
 canvas.onclick = (e) => {
-  if (e.pointerType !== "touch") canvas.requestPointerLock()?.catch(() => {});
+  if (e.pointerType === "mouse") canvas.requestPointerLock?.()?.catch(() => {});
 };
-canvas.onpointermove = (e) => {
-  if (!document.pointerLockElement && !e.buttons) return;
+function look(dx: number, dy: number) {
   dirty = true;
   lookingUntil = performance.now() + 180;
-  camera.rotation.y -= e.movementX * 0.003;
+  camera.rotation.y -= dx * 0.003;
   camera.rotation.x = T.MathUtils.clamp(
-    camera.rotation.x - e.movementY * 0.003,
+    camera.rotation.x - dy * 0.003,
     -1.5,
     1.5,
   );
-};
+}
 async function init() {
   const shell = (
     await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + "trailer.glb")
@@ -143,8 +164,17 @@ async function init() {
   ball.add(live.strip);
   const output = el("output"),
     play = el("#play"),
-    bounce = el("#bounce"),
-    bounceHint = bounce.textContent!;
+    bounce = el("#bounce");
+  const left = el("#left"),
+    right = el("#right");
+  function labelPads() {
+    left.textContent = touch.matches ? "Left" : "F";
+    right.textContent = touch.matches ? "Right" : "J";
+    left.setAttribute("aria-label", touch.matches ? "Left" : "Left beam F");
+    right.setAttribute("aria-label", touch.matches ? "Right" : "Right beam J");
+  }
+  labelPads();
+  touch.addEventListener("change", labelPads);
   const modeButtons = modes.map((value) => el("#" + value));
   let time = 0,
     last = performance.now(),
@@ -158,11 +188,15 @@ async function init() {
     game.tick(Math.floor(time), edge, held || keys.has("KeyF"));
     const idle = game.phase === "idle";
     const caption = idle
-      ? "Hold F to play"
+      ? touch.matches
+        ? "Two players"
+        : "Hold F to play"
       : game.demo
-        ? "Demo · hold F to join"
+        ? touch.matches
+          ? "Demo"
+          : "Demo (hold F to join)"
         : ["score", "game_over", "applause"].includes(game.phase)
-          ? (game.target ? "F" : "J") + " wins"
+          ? (game.target ? left.textContent : right.textContent) + " wins"
           : game.lives.join("  –  ") + " lives";
     if (output.textContent !== caption) output.textContent = caption;
     const label = idle || game.demo ? "Start" : "Restart";
@@ -263,11 +297,16 @@ async function init() {
   }
   let movedAt = performance.now(),
     activeUntil = 0;
+  const stick = controls(canvas, look, () => {
+    move(performance.now());
+    walker.jump();
+  });
   function move(now: number) {
     const dt = Math.max(0, now - movedAt) / 1000;
     movedAt = now;
     if (
       walker.moving ||
+      stick.lengthSq() > 0 ||
       ["KeyW", "KeyS", "KeyA", "KeyD"].some((k) => keys.has(k))
     ) {
       walker.move(
@@ -276,13 +315,20 @@ async function init() {
         keys,
         mode !== "study",
         dt,
+        stick,
       );
       dirty = true;
       activeUntil = now + 180;
     }
   }
   onkeydown = (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.target instanceof HTMLSelectElement
+    )
+      return;
     if (e.repeat) {
       if (e.code === "Space" && !(e.target instanceof HTMLButtonElement))
         e.preventDefault();
@@ -386,9 +432,10 @@ async function init() {
     const hideHint = bedAt(camera.position.x, camera.position.z) < 0;
     if (bounce.hidden !== hideHint) bounce.hidden = hideHint;
     if (!hideHint) {
+      const key = touch.matches ? "Jump" : "Space";
       const hint = walker.canPump
-        ? "Tap Space now to keep bouncing"
-        : bounceHint;
+        ? `Tap ${key} now to keep bouncing`
+        : `Tap ${key} as you land to bounce higher`;
       if (bounce.textContent !== hint) bounce.textContent = hint;
     }
     view3d.capture(scene, camera, mode !== "study");

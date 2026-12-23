@@ -17,7 +17,7 @@ import { batch, texture } from "./quay";
 const bottom = 0.6,
   height = 2.7;
 
-// Printed panels: neutral paint, joints, weathering and the two marks. All
+// Printed panels: neutral paint, joints and weathering. All
 // colour on the wall comes from the baked light.
 function paint(face: Face, index: number) {
   const long = index < 2;
@@ -56,6 +56,18 @@ function paint(face: Face, index: number) {
         }
       }
     }
+  });
+  map.anisotropy = 8;
+  return map;
+}
+
+// The original trailer graphics belong to the 2025 reconstruction. Keep them
+// separate so the playable proposals and their reflected light use bare paint.
+function lettering(face: Face, index: number) {
+  const long = index < 2;
+  return texture(long ? 1280 : 320, 345, (g) => {
+    const { width: w, height: h } = g.canvas;
+    const m = w / face.width;
     g.fillStyle = "#e3e2df";
     if (index !== 3) {
       const cx = long ? 2.2 * m : w / 2;
@@ -93,8 +105,6 @@ function paint(face: Face, index: number) {
       g.restore();
     }
   });
-  map.anisotropy = 8;
-  return map;
 }
 
 // Pieces of the hanging frames take their light per vertex. They sit between
@@ -267,7 +277,6 @@ export function facade(
   lamps: Light[],
   beams: Light[],
 ) {
-  // The printed walls belong to the trailer and stay in both studies.
   const walls = new T.Group();
   const mode = { value: 0 };
   const prints = faces.map(paint);
@@ -275,15 +284,17 @@ export function facade(
     const material = new T.ShaderMaterial({
       uniforms: {
         paint: { value: prints[index] },
+        marks: { value: lettering(face, index) },
         lampLight: { value: bake.wall(face, bottom, height, lamps, true) },
         beamLight: { value: bake.wall(face, bottom, height, beams, false) },
         mode,
       },
       vertexShader: `varying vec2 c;varying vec3 p,n;
  void main(){c=uv;vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec2 c;varying vec3 p,n;uniform sampler2D paint,lampLight,beamLight;uniform float mode;
+      fragmentShader: `varying vec2 c;varying vec3 p,n;uniform sampler2D paint,marks,lampLight,beamLight;uniform float mode;
  void main(){
  vec3 albedo=texture2D(paint,c).rgb;
+ if(mode<.5){vec4 ink=texture2D(marks,c);albedo=mix(albedo,ink.rgb,ink.a);}
  vec3 toEye=normalize(cameraPosition-p);
  float graze=pow(1.-max(0.,dot(toEye,normalize(n))),4.);
  vec3 light=mode<.5?texture2D(lampLight,c).rgb*.15:texture2D(beamLight,c).rgb*.2;

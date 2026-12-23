@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { type Vector2, Vector3 } from "three";
 import { stand, stations } from "./stand";
 import { Bed, bedAt, reboundSpeed, rowZ, wells } from "./trampoline";
 
@@ -88,14 +88,24 @@ export class Walker {
     this.feet = v.y = 0;
   }
 
-  move(p: Vector3, yaw: number, keys: Set<string>, draft: boolean, dt: number) {
+  move(
+    p: Vector3,
+    yaw: number,
+    keys: Set<string>,
+    draft: boolean,
+    dt: number,
+    stick?: Vector2,
+  ) {
     const axis = (a: string, b: string) =>
       Number(keys.has(a)) - Number(keys.has(b));
     const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
     const goal = new Vector3(axis("KeyD", "KeyA"), 0, axis("KeyS", "KeyW"))
       .normalize()
-      .multiplyScalar(sprint ? 5.8 : 3)
-      .applyAxisAngle(new Vector3(0, 1, 0), yaw);
+      .multiplyScalar(sprint ? 5.8 : 3);
+    if (stick && goal.lengthSq() === 0) {
+      goal.set(stick.x, 0, stick.y).multiplyScalar(5.8);
+    }
+    goal.applyAxisAngle(new Vector3(0, 1, 0), yaw);
     const v = this.velocity;
     function blocked(x: number, z: number) {
       const pair = draft ? duoShift : 0;

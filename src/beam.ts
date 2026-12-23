@@ -71,7 +71,9 @@ ${occlusion}
  vec3 dot0=pow(texelFetch(frame,ivec2(clamp(int(cell),0,69),0),0).rgb,vec3(.65));
  float inside=step(0.,u)*step(u,70.);
  float gap=smoothstep(0.,.14,f)*smoothstep(0.,.14,1.-f);
- float core=1.-smoothstep(width*.5-aa*.5,width*.5+aa*.75,d);
+ // Keep a subpixel strip visible when the entire wall fits on a phone.
+ float radius=max(width*.5,aa*.9);
+ float core=1.-smoothstep(radius-aa*.5,radius+aa*.75,d);
  vec3 c=dot0*inside*core*(.8+.2*gap)*1.15;
  c+=lit(p.x,1.)*exp(-d*70.)*.6+lit(p.x,2.)*exp(-d*17.)*.3+lit(p.x,3.2)*exp(-d*5.5)*.17;
  float edge=smoothstep(0.,.3,.75-d)*smoothstep(0.,.3,.5*span+.7-abs(p.x));

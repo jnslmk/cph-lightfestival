@@ -40,7 +40,7 @@ try {
       (s) => document.querySelector("output").dataset.phase === s,
       s,
     );
-  await p.waitForSelector("text=Demo · hold F to join");
+  await p.waitForSelector("text=Demo (hold F to join)");
   // The first gesture both frees the sound and takes over from the demo.
   await p.keyboard.press("Enter");
   await p.waitForSelector("text=3 – 3 lives");
@@ -101,7 +101,7 @@ try {
     const now = performance.now.bind(performance);
     performance.now = () => now() + 600000;
   });
-  await p.waitForSelector("text=Demo · hold F to join");
+  await p.waitForSelector("text=Demo (hold F to join)");
   await p.keyboard.down("f");
   await p.waitForSelector("text=Restart");
   await p.keyboard.up("f");
